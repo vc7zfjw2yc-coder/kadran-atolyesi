@@ -187,6 +187,18 @@ class Weather {
             "Yağmurlu", "Karlı", "Sağanak", "Karla karışık", "Güneşli", "Gök gürültülü",
             "Şiddetli fırtına", "Tozlu", "Kasırga", "Rüzgarlı"};
 
+    /** Kart renkleri, "Renk" seçimine göre (Mor: alacakaranlık, Mavi: gündüz, Turuncu: gün batımı, Buz: gece …) */
+    static final int[][][] SKY = {
+            {{58, 30, 140}, {118, 80, 225}, {185, 150, 255}}, {{26, 84, 204}, {69, 148, 242}, {140, 204, 255}},
+            {{120, 40, 90}, {230, 90, 60}, {255, 175, 90}}, {{10, 90, 80}, {30, 160, 130}, {120, 220, 190}},
+            {{110, 30, 90}, {220, 70, 150}, {255, 150, 200}}, {{12, 22, 60}, {30, 55, 120}, {70, 100, 170}},
+            {{110, 15, 25}, {200, 40, 50}, {250, 110, 100}}, {{120, 80, 20}, {210, 150, 50}, {250, 210, 120}}};
+
+    static int[] skyPalette(int color) {
+        int[][] p = SKY[Math.max(0, Math.min(color, SKY.length - 1))];
+        return new int[]{Color.rgb(p[0][0], p[0][1], p[0][2]), Color.rgb(p[1][0], p[1][1], p[1][2]), Color.rgb(p[2][0], p[2][1], p[2][2])};
+    }
+
     /** "Gökyüzü" kadranı: üstte gökyüzü kartı (canlı simge, sıcaklık, durum yazısı, tarih), altta büyük saat ve bilgiler */
     static FaceRenderer.Layout sky(FaceRenderer.Design s) {
         FaceRenderer.Layout L = new FaceRenderer.Layout();
@@ -195,7 +207,7 @@ class Weather {
         RectF card = new RectF(14, 14, W - 14, 224);
         Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
         g.setShader(new android.graphics.LinearGradient(0, card.top, 0, card.bottom,
-                new int[]{Color.rgb(26, 84, 204), Color.rgb(69, 148, 242), Color.rgb(140, 204, 255)}, new float[]{0, 0.6f, 1},
+                skyPalette(s.color), new float[]{0, 0.6f, 1},
                 android.graphics.Shader.TileMode.CLAMP));
         c.drawRoundRect(card, 30, 30, g);
         c.save();
