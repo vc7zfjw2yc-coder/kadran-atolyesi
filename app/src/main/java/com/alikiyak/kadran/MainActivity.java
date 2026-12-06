@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
                         send.setEnabled(true);
                     });
                 }
-            }).upload(dev, file, FACE_ID);
+            }).upload(dev, file, FaceBuilder.crc16(file));
         }).start();
     }
 
@@ -274,10 +274,9 @@ public class MainActivity extends Activity {
                     byte[] buf = new byte[8192]; int n;
                     while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 }
-                int id = FACE_ID;
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("_id(\\d+)").matcher(name);
-                if (m.find()) id = Integer.parseInt(m.group(1));
-                sendBytes(bo.toByteArray(), id, "Test: " + name + " (kimlik " + id + ")");
+                byte[] fb = bo.toByteArray();
+                int id = FaceBuilder.crc16(fb);
+                sendBytes(fb, id, "Test: " + name + " (kimlik " + id + ")");
             } catch (Exception e) { status.setText("Dosya okunamadı: " + e.getMessage()); }
             return;
         }

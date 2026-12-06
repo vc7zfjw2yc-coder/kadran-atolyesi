@@ -196,6 +196,16 @@ public class FaceBuilder {
         for (int i = 0; i < len; i++) o.write(i < b.length ? b[i] : 0);
     }
 
+    /** Saatin dosyayı doğrulamak için beklediği kimlik: tüm dosyanın CRC16-CCITT (0xFFFF başlangıç) değeri */
+    public static int crc16(byte[] d) {
+        int crc = 0xFFFF;
+        for (byte b : d) {
+            crc ^= (b & 0xff) << 8;
+            for (int i = 0; i < 8; i++) crc = (crc & 0x8000) != 0 ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+        }
+        return crc;
+    }
+
     static void u32(ByteArrayOutputStream o, int v) { o.write(v); o.write(v >> 8); o.write(v >> 16); o.write(v >> 24); }
     static void u16(ByteArrayOutputStream o, int v) { o.write(v); o.write(v >> 8); }
 }
