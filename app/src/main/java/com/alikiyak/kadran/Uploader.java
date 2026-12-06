@@ -111,9 +111,16 @@ public class Uploader {
         }
         if (contacts != null) {
             // KIE OS "eşleştir" adımı: saatin Bluetooth arama özelliğini açar; kapalıyken saat rehberi reddediyor
-            cmd(cw, 0x91, 0x71, new byte[]{1, 1});
-            try { waitCmd(0x01, 4); } catch (Exception ignored) {}
-            Thread.sleep(500);
+            // KIE OS'un rehberden önceki sırası (kayıttan, birebir)
+            byte[][] seq = {{0x1a, 0x25, 0x01}, {(byte) 0x91, 0x01, 0x01}, {(byte) 0x93, 0x01}, {0x0c, 0x00},
+                    null, {0x0b, 0x25}, {0x30, 0x00, 0x1a, (byte) 0xb4, (byte) 0x8a, 0x02}, {(byte) 0x94, 0x01}};
+            for (byte[] e : seq) {
+                if (e == null) { cmd(cw, 0x04, 0x71, timePayload()); }
+                else { cmd(cw, e[0] & 0xff, 0x71, java.util.Arrays.copyOfRange(e, 1, e.length)); }
+                try { waitCmd(0x01, 4); } catch (Exception ignored) {}
+                if (e != null && (e[0] & 0xff) == 0x91) Thread.sleep(1000);
+            }
+            Thread.sleep(1000);
             for (int i = 0; i < contacts.length; i++) {
                 L.log("Rehber gönderiliyor… (" + (i + 1) + "/" + contacts.length + ")");
                 cmd(cw, 0x06, 0x71, contacts[i]);

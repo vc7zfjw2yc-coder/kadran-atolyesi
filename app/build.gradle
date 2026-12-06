@@ -8,8 +8,8 @@ android {
         minSdk 23
         // 30: eski Bluetooth izinleriyle Android 12+ cihazlarda da çalışsın
         targetSdk 30
-        versionCode 16
-        versionName '2.5'
+        versionCode 17
+        versionName '2.6'
     }
     buildTypes {
         release { minifyEnabled false }
