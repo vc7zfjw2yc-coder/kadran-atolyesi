@@ -86,7 +86,7 @@ public class Uploader {
         byte[] r = waitCmd(0x1e, 8);
         if (r.length < 4) throw new Exception("adres alınamadı");
         byte[] addr = {r[r.length - 4], r[r.length - 3], r[r.length - 2], r[r.length - 1]};
-        L.log(String.format("Hedef adres: %02x%02x%02x%02x", addr[3], addr[2], addr[1], addr[0]));
+        L.log("Saat yanıtı: " + hex(r));
 
         cmd(cw, 0x0e, 0x71, new byte[]{0, addr[0], addr[1], addr[2], addr[3]});
         waitCmd(0x01, 8);
@@ -163,7 +163,7 @@ public class Uploader {
             byte[] m = fileQ.poll(end - System.currentTimeMillis(), TimeUnit.MILLISECONDS);
             if (m == null) break;
             if (m.length >= 2 && m[0] == code) {
-                if (m[1] != 1) throw new Exception("saat adımı reddetti (" + code + ")");
+                if (m[1] != 1) throw new Exception("saat adımı reddetti (" + code + ", yanıt " + hex(m) + ")");
                 return;
             }
             if (m.length >= 3 && m[0] == 3 && m[2] == 4) continue; // geç kalan son onay
@@ -201,6 +201,8 @@ public class Uploader {
         if (!op.tryAcquire(sec, TimeUnit.SECONDS)) throw new Exception(err);
         if (!connected) throw new Exception("bağlantı koptu");
     }
+
+    static String hex(byte[] b) { StringBuilder sb = new StringBuilder(); for (byte x : b) sb.append(String.format("%02x", x)); return sb.toString(); }
 
     static byte[] le32(int v) { return new byte[]{(byte) v, (byte) (v >> 8), (byte) (v >> 16), (byte) (v >> 24)}; }
 

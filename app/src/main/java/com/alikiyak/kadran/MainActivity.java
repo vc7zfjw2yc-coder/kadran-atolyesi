@@ -39,7 +39,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
 
     static final int FACE_ID = 61001;
-    static final int PICK = 7;
+    static final int PICK = 7, PICK_BIN = 8;
     static final int BG = 0xFF07070A, PANEL = 0xFF141419, LINE = 0xFF2A2A33, INK = 0xFFF2F2F5, MUTE = 0xFF9A9AA6;
 
     final FaceRenderer.Design d = new FaceRenderer.Design();
@@ -142,6 +142,16 @@ public class MainActivity extends Activity {
         status.setPadding(0, px(8), 0, px(8));
         col.addView(status);
 
+        Button test = button("Test dosyası gönder", false);
+        test.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("*/*");
+            startActivityForResult(Intent.createChooser(i, "Test dosyası seç"), PICK_BIN);
+        });
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48));
+        tl.topMargin = px(6);
+        col.addView(test, tl);
+
         TextView sig = text("Design: Ali Kıyak", 13, 0xFF6C6C78, false);
         sig.setGravity(Gravity.CENTER);
         sig.setPadding(0, px(16), 0, 0);
@@ -165,6 +175,28 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- gönderme ----------------
+    void sendBytes(byte[] file, int id, String what) {
+        String addr = prefs.getString("dev", null);
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        if (ad == null || !ad.isEnabled()) { status.setText("Bluetooth kapalı. Önce Bluetooth'u aç."); return; }
+        if (addr == null) { chooseDevice(); return; }
+        send.setEnabled(false);
+        bar.setProgress(0);
+        status.setTextColor(MUTE);
+        status.setText(what);
+        new Uploader(this, new Uploader.Listener() {
+            public void log(String s) { ui.post(() -> status.setText(what + "\n" + s)); }
+            public void progress(int p) { ui.post(() -> bar.setProgress(p)); }
+            public void done(boolean ok, String m) {
+                ui.post(() -> {
+                    status.setText(what + "\n" + m);
+                    status.setTextColor(ok ? 0xFF7CE0A6 : 0xFFFF8A80);
+                    send.setEnabled(true);
+                });
+            }
+        }).upload(ad.getRemoteDevice(addr), file, id);
+    }
+
     void sendFace() {
         String addr = prefs.getString("dev", null);
         BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
@@ -227,6 +259,28 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == PICK_BIN && res == RESULT_OK && data != null && data.getData() != null) {
+            try {
+                Uri u = data.getData();
+                String name = "dosya";
+                try (android.database.Cursor c = getContentResolver().query(u, null, null, null, null)) {
+                    if (c != null && c.moveToFirst()) {
+                        int ix = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                        if (ix >= 0) name = c.getString(ix);
+                    }
+                }
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                try (InputStream in = getContentResolver().openInputStream(u)) {
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                }
+                int id = FACE_ID;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("_id(\\d+)").matcher(name);
+                if (m.find()) id = Integer.parseInt(m.group(1));
+                sendBytes(bo.toByteArray(), id, "Test: " + name + " (kimlik " + id + ")");
+            } catch (Exception e) { status.setText("Dosya okunamadı: " + e.getMessage()); }
+            return;
+        }
         if (req != PICK || res != RESULT_OK || data == null || data.getData() == null) return;
         try {
             Uri u = data.getData();
