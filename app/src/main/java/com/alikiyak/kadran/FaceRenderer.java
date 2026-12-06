@@ -450,18 +450,14 @@ public class FaceRenderer {
         int bgId = fb.addImage(img(L.bg, false));
         fb.addStatic(bgId, 0, 0);
         java.util.IdentityHashMap<Bitmap[], int[]> done = new java.util.IdentityHashMap<>();
-        java.util.IdentityHashMap<Bitmap, Integer> once = new java.util.IdentityHashMap<>(); // tekrar eden resim bir kez yazılır
         for (Item it : L.items) {
             int[] ids = done.get(it.imgs);
             if (ids == null) {
                 ids = new int[it.imgs.length];
                 for (int i = 0; i < ids.length; i++) {
-                    Integer prev = it.kind != 8 ? once.get(it.imgs[i]) : null;
-                    if (prev != null) { ids[i] = prev; continue; }
                     FaceBuilder.Img im = img(it.imgs[i], true);
                     if (it.kind == 8) { im.raw = true; im.dither = 0; }
                     ids[i] = fb.addImage(im);
-                    if (it.kind != 8) once.put(it.imgs[i], ids[i]);
                 }
                 done.put(it.imgs, ids);
             }

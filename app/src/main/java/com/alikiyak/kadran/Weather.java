@@ -350,14 +350,10 @@ class Weather {
         FaceRenderer.add(L, 6, td, W - 30, rowY, FaceBuilder.TYPE_HEART, FaceBuilder.ALIGN_RIGHT, tw[0], tw[1], 72, false);
         // tarih
         Templates.date(L, s, sf, W / 2, rowY + tw[1] + 14, 24, 1);
-        // büyük saat + saniye
-        int[] secW = new int[2];
-        Bitmap[] sec = FaceRenderer.digitSet(FaceRenderer.textPaint(s.font), 44, secW, acc, acc);
-        Templates.Clock ck = Templates.clock(s, s.font, Math.min(120, s.size), W - 40 - 2 * secW[0] - 10, 4, true);
-        int total = 4 * ck.dw + ck.cw + 10 + 2 * secW[0];
-        int cx0 = (W - total) / 2, cy = 288;
-        Templates.hhmm(L, ck, cx0, cy);
-        FaceRenderer.add(L, 6, sec, cx0 + 4 * ck.dw + ck.cw + 10, cy + ck.dh - secW[1] - 4, 14, 0, secW[0], secW[1], 36, true);
+        // büyük saat
+        Templates.Clock ck = Templates.clock(s, s.font, Math.min(130, s.size), W - 40, 4, true);
+        int cy = 288;
+        Templates.hhmm(L, ck, (W - (4 * ck.dw + ck.cw)) / 2, cy);
         // altta adım ve kalori
         int[] nw = new int[2];
         Bitmap[] nd = FaceRenderer.digitSet(sp, 26, nw, Color.WHITE, Color.WHITE);
