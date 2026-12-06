@@ -97,18 +97,12 @@ class WeatherFetcher {
             lat = Double.parseDouble(prefs.getString("lat", "0")); lon = Double.parseDouble(prefs.getString("lon", "0"));
         } else throw new Exception("konum bulunamadı (konumu açıp bir haritada konumunu göster, sonra tekrar dene)");
         String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                "&current=temperature_2m,relative_humidity_2m,weather_code,pressure_msl,wind_speed_10m,visibility,uv_index" +
+                "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,pressure_msl,wind_speed_10m,visibility,uv_index" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto", lat, lon);
         JSONObject j = new JSONObject(get(url));
         JSONObject cur = j.getJSONObject("current");
         JSONObject daily = j.getJSONObject("daily");
         JSONArray dc = daily.getJSONArray("weather_code"), mx = daily.getJSONArray("temperature_2m_max"), mn = daily.getJSONArray("temperature_2m_min");
-        int aqi = 30;
-        try {
-            JSONObject a = new JSONObject(get(String.format(Locale.US,
-                    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=european_aqi", lat, lon)));
-            aqi = (int) Math.round(a.getJSONObject("current").getDouble("european_aqi"));
-        } catch (Exception ignored) {}
         String city = "Konum";
         try {
             List<Address> as = new Geocoder(ctx, new Locale("tr", "TR")).getFromLocation(lat, lon, 1);
@@ -132,12 +126,14 @@ class WeatherFetcher {
         byte[] cb = city.getBytes(StandardCharsets.UTF_8);
         if (cb.length > 24) { city = city.substring(0, 10); cb = city.getBytes(StandardCharsets.UTF_8); }
         tlv(o, 0x02, cb);
-        tlv(o, 0x03, new byte[]{(byte) Math.max(0, Math.min(255, aqi))});
-        tlv(o, 0x04, new byte[]{(byte) toWatch(code)});
+        int feels = (int) Math.round(cur.optDouble("apparent_temperature", temp));
+        // Saatte denenerek bulunan alanlar: 03 hava kodu, 04 şimdiki sıcaklık, 05 nem, 08 en düşük, 09 en yüksek, 0a hissedilen
+        tlv(o, 0x03, new byte[]{(byte) toWatch(code)});
+        tlv(o, 0x04, new byte[]{(byte) temp});
         tlv(o, 0x08, new byte[]{(byte) Math.round(mn.getDouble(0))});
         tlv(o, 0x09, new byte[]{(byte) Math.round(mx.getDouble(0))});
         tlv(o, 0x05, new byte[]{(byte) hum});
-        tlv(o, 0x0a, new byte[]{(byte) temp});
+        tlv(o, 0x0a, new byte[]{(byte) feels});
         tlv(o, 0x0b, new byte[]{(byte) uv});
         tlv(o, 0x11, le32(Math.max(0, Math.min(vis, 50000))));
         tlv(o, 0x0c, le32(press));
