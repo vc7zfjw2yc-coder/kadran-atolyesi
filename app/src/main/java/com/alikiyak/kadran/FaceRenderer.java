@@ -35,7 +35,7 @@ public class FaceRenderer {
     public static final String[] FILLS = {"Gümüş", "Beyaz", "Renkli", "İki ton"};
     public static final String[] POSITIONS = {"Üstte", "Ortada", "Altta"};
     public static final String[] TEMPLATES = {"Klasik", "Modüler", "Dev rakam", "Halka", "Minimal",
-            "Analog", "Analog spor", "Karma", "Gradyan rakam"};
+            "Analog", "Analog spor", "Karma", "Gradyan rakam", "Hava durumu"};
 
     static final String[] DAYS = {"PZT", "SAL", "ÇAR", "PER", "CUM", "CMT", "PAZ"};
     static final String[] MONTHS = {"OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"};
@@ -55,6 +55,7 @@ public class FaceRenderer {
     /** Saatin çizeceği bir öğe; önizleme ve dosya aynı modelden üretilir */
     public static class Item {
         int kind;          // 4 sabit, 5 liste, 6 sayı, 8 ibre
+        Bitmap minus;      // sayı: eksi işareti (sıcaklık)
         int px, py;        // ibre: resim içindeki dönme noktası (x, y = ekran merkezi)
         Bitmap[] imgs;     // sabit: 1 resim, liste: her değer için, sayı: 0..9
         int x, y, type, align, dw, dh;
@@ -300,6 +301,7 @@ public class FaceRenderer {
             case 6: return Analog.sport(s);
             case 7: return Analog.hybrid(s);
             case 8: return Templates.gradient(s);
+            case 9: return Weather.layout(s);
             default: break;
         }
         Layout L = new Layout();
@@ -417,9 +419,11 @@ public class FaceRenderer {
             } else if (it.kind == 4) c.drawBitmap(it.imgs[0], it.x, it.y, p);
             else if (it.kind == 5) c.drawBitmap(it.imgs[Math.max(0, Math.min(it.imgs.length - 1, it.sample))], it.x, it.y, p);
             else {
-                String v = it.pad2 ? String.format("%02d", it.sample) : String.valueOf(it.sample);
-                int w = v.length() * it.dw;
+                String v = it.pad2 ? String.format("%02d", it.sample) : String.valueOf(Math.abs(it.sample));
+                int mw = it.sample < 0 && it.minus != null ? it.minus.getWidth() : 0;
+                int w = v.length() * it.dw + mw;
                 int x = it.align == FaceBuilder.ALIGN_CENTER ? it.x - w / 2 : it.align == FaceBuilder.ALIGN_RIGHT ? it.x - w : it.x;
+                if (mw > 0) { c.drawBitmap(it.minus, x, it.y, p); x += mw; }
                 for (int i = 0; i < v.length(); i++) c.drawBitmap(it.imgs[v.charAt(i) - '0'], x + i * it.dw, it.y, p);
             }
         }
@@ -458,7 +462,10 @@ public class FaceRenderer {
             if (it.kind == 8) fb.addHand(ids[0], it.x, it.y, it.px, it.py, it.imgs[0].getHeight(), it.type);
             else if (it.kind == 4) fb.addStatic(ids[0], it.x, it.y);
             else if (it.kind == 5) fb.addList(ids, it.x, it.y, it.type);
-            else fb.addNumber(ids, it.x, it.y, it.type, it.dw, it.dh, it.align);
+            else {
+                int minusId = it.minus != null ? fb.addImage(img(it.minus, true)) : 0;
+                fb.addNumber(ids, it.x, it.y, it.type, it.dw, it.dh, it.align, minusId);
+            }
         }
         return fb.build();
     }

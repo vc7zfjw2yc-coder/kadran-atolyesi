@@ -38,6 +38,7 @@ public class FaceBuilder {
     public static class Element {
         int kind; // 4 = sabit resim, 5 = veriye göre resim listesi, 6 = sayı, 8 = ibre
         int[] ids; int x, y, dataType, dw, dh, align;
+        int minusId;        // sayı: eksi işareti resmi (sıcaklık için)
         int px, py, radius; // ibre: dönme noktası (resim içinde) ve yarıçap
     }
 
@@ -63,8 +64,12 @@ public class FaceBuilder {
     }
 
     public void addNumber(int[] digitIds, int x, int y, int dataType, int digitW, int digitH, int align) {
+        addNumber(digitIds, x, y, dataType, digitW, digitH, align, 0);
+    }
+
+    public void addNumber(int[] digitIds, int x, int y, int dataType, int digitW, int digitH, int align, int minusId) {
         Element e = new Element(); e.kind = 6; e.ids = digitIds; e.x = x; e.y = y;
-        e.dataType = dataType; e.dw = digitW; e.dh = digitH; e.align = align; elements.add(e);
+        e.dataType = dataType; e.dw = digitW; e.dh = digitH; e.align = align; e.minusId = minusId; elements.add(e);
     }
 
     /** Saatin kendisi döndürdüğü ibre. Resim yukarı (12) bakar; (px,py) resim içindeki dönme noktası, (cx,cy) ekrandaki merkez. */
@@ -188,6 +193,7 @@ public class FaceBuilder {
                 pbBytes(inner, 3, pos(e.x, e.y));
                 if (e.align != 0) pbVarint(inner, 4, e.align);
                 if (e.dataType != 0) pbVarint(inner, 5, e.dataType);
+                if (e.minusId != 0) pbVarint(inner, 6, e.minusId);
                 pbVarint(inner, 21, e.dw);
                 pbVarint(inner, 22, e.dh);
                 pbVarint(inner, 23, 25);
