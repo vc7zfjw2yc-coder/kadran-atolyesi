@@ -141,8 +141,8 @@ class Weather {
         Bitmap[] td = FaceRenderer.digitSet(tp, 64, wh, Color.WHITE, Color.WHITE);
         int[] uw = new int[2];
         Bitmap[] units = FaceRenderer.wordSet(FaceRenderer.textPaint(sf), new String[]{"°C", "°F"}, 30, FaceRenderer.accent(s, 255), uw);
-        Bitmap minus = Bitmap.createBitmap(wh[0] * 2 / 3, wh[1], Bitmap.Config.ARGB_8888);
-        new Canvas(minus).drawRect(3, wh[1] * 0.46f, minus.getWidth() - 3, wh[1] * 0.56f, fill(Color.WHITE));
+        Bitmap minus = Bitmap.createBitmap(wh[0], wh[1], Bitmap.Config.ARGB_8888);
+        new Canvas(minus).drawRect(minus.getWidth() * 0.15f, wh[1] * 0.46f, minus.getWidth() * 0.85f, wh[1] * 0.56f, fill(Color.WHITE));
         int right = W - 34 - uw[0];
         int ty = 30 + (104 - wh[1]) / 2;
         FaceRenderer.Item temp = new FaceRenderer.Item();
@@ -259,8 +259,8 @@ class Weather {
         Bitmap[] td = FaceRenderer.digitSet(tp, 78, wh, Color.WHITE, Color.WHITE);
         int[] uw = new int[2];
         Bitmap[] units = FaceRenderer.wordSet(FaceRenderer.textPaint(sf), new String[]{"°C", "°F"}, 32, Color.WHITE, uw);
-        Bitmap minus = Bitmap.createBitmap(wh[0] * 2 / 3, wh[1], Bitmap.Config.ARGB_8888);
-        new Canvas(minus).drawRect(3, wh[1] * 0.46f, minus.getWidth() - 3, wh[1] * 0.56f, fill(Color.WHITE));
+        Bitmap minus = Bitmap.createBitmap(wh[0], wh[1], Bitmap.Config.ARGB_8888);
+        new Canvas(minus).drawRect(minus.getWidth() * 0.15f, wh[1] * 0.46f, minus.getWidth() * 0.85f, wh[1] * 0.56f, fill(Color.WHITE));
         int right = (int) card.right - 26 - uw[0];
         int ty = 36;
         FaceRenderer.Item temp = new FaceRenderer.Item();
@@ -331,8 +331,8 @@ class Weather {
         Bitmap[] td = FaceRenderer.digitSet(sp, 30, tw, Color.WHITE, Color.WHITE);
         int[] uw = new int[2];
         Bitmap[] units = FaceRenderer.wordSet(FaceRenderer.textPaint(sf), new String[]{"°C", "°F"}, 22, Color.WHITE, uw);
-        Bitmap minus = Bitmap.createBitmap(tw[0] * 2 / 3, tw[1], Bitmap.Config.ARGB_8888);
-        new Canvas(minus).drawRect(2, tw[1] * 0.46f, minus.getWidth() - 2, tw[1] * 0.56f, fill(Color.WHITE));
+        Bitmap minus = Bitmap.createBitmap(tw[0], tw[1], Bitmap.Config.ARGB_8888);
+        new Canvas(minus).drawRect(minus.getWidth() * 0.15f, tw[1] * 0.46f, minus.getWidth() * 0.85f, tw[1] * 0.56f, fill(Color.WHITE));
         int tRight = 96;
         FaceRenderer.Item temp = new FaceRenderer.Item();
         temp.kind = 6; temp.imgs = td; temp.x = tRight; temp.y = rowY; temp.type = TYPE_TEMP; temp.align = FaceBuilder.ALIGN_RIGHT;
