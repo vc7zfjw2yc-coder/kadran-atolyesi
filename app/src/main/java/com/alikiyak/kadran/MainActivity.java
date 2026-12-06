@@ -184,6 +184,26 @@ public class MainActivity extends Activity {
             }
         });
         col.addView(nt);
+        android.widget.CheckBox aodBox = new android.widget.CheckBox(this);
+        aodBox.setText("Daima açık ekran");
+        aodBox.setTextColor(INK);
+        aodBox.setChecked(prefs.getBoolean("aod", false));
+        aodBox.setOnCheckedChangeListener((cbx, on) -> {
+            String addr = prefs.getString("dev", null);
+            BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+            if (ad == null || !ad.isEnabled() || addr == null) { status.setText("Bluetooth'u aç ve saati seç."); return; }
+            prefs.edit().putBoolean("aod", on).apply();
+            status.setTextColor(MUTE);
+            status.setText(on ? "Daima açık ekran açılıyor…" : "Daima açık ekran kapatılıyor…");
+            Uploader u = new Uploader(this, new Uploader.Listener() {
+                public void log(String s) { ui.post(() -> status.setText(s)); }
+                public void progress(int p) {}
+                public void done(boolean ok, String m) { ui.post(() -> { status.setText(m); status.setTextColor(ok ? 0xFF7CE0A6 : 0xFFFF8A80); }); }
+            });
+            u.aod = on;
+            u.upload(ad.getRemoteDevice(addr), null, 0, null, null);
+        });
+        col.addView(aodBox);
         Button sync = button("Saati şimdi ayarla", false);
         sync.setOnClickListener(v -> {
             String addr = prefs.getString("dev", null);

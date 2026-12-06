@@ -41,6 +41,8 @@ public class Uploader {
     public static int lastSize;
     /** İsteğe bağlı: saate gönderilecek rehber paketleri (komut 0x06) */
     byte[][] contacts;
+    /** İsteğe bağlı: daima açık ekran (0x90 ayar komutu, 0x1c) */
+    Boolean aod;
 
     public Uploader(Context c, Listener l) { ctx = c; L = l; }
 
@@ -61,7 +63,7 @@ public class Uploader {
         {
             try {
                 run(dev, file, faceId, weather, notif);
-                L.done(true, contacts != null ? "Rehber saate gönderildi." : file != null ? (weather != null ? "Kadran ve hava durumu saate gönderildi." : "Kadran saate gönderildi.")
+                L.done(true, aod != null ? (aod ? "Daima açık ekran açıldı." : "Daima açık ekran kapatıldı.") : contacts != null ? "Rehber saate gönderildi." : file != null ? (weather != null ? "Kadran ve hava durumu saate gönderildi." : "Kadran saate gönderildi.")
                         : weather != null ? "Hava durumu saate gönderildi." : notif != null ? "Bildirim iletildi." : "Saat ayarlandı.");
             } catch (Exception e) {
                 L.done(false, "Hata: " + e.getMessage());
@@ -108,6 +110,10 @@ public class Uploader {
             waitCmd(0x01, 8);
             cmd(cw, 0x78, 0x71, weather);
             waitCmd(0x01, 8);
+        }
+        if (aod != null) {
+            cmd(cw, 0x90, 0x71, new byte[]{1, 0x1c, (byte) (aod ? 1 : 0)});
+            try { waitCmd(0x01, 5); } catch (Exception ignored) {}
         }
         if (contacts != null) {
             for (int i = 0; i < contacts.length; i++) {
