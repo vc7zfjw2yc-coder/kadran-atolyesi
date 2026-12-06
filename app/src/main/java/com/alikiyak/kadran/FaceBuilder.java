@@ -21,20 +21,24 @@ public class FaceBuilder {
     public static final int W = 410, H = 502, PW = 200, PH = 244;
     // Veri türleri (orijinal kadranlardan çıkarıldı)
     public static final int TYPE_STEPS = 0, TYPE_KCAL = 1, TYPE_HEART = 2, TYPE_BATTERY = 9,
-            TYPE_HOUR = 12, TYPE_MINUTE = 13, TYPE_DAY = 17, TYPE_MONTH = 51, TYPE_WEEKDAY = 52;
+            TYPE_HOUR = 12, TYPE_MINUTE = 13, TYPE_DAY = 17, TYPE_MONTH = 51, TYPE_WEEKDAY = 52,
+            HAND_HOUR = 150, HAND_MINUTE = 153, HAND_SECOND = 154;
     public static final int ALIGN_LEFT = 0, ALIGN_CENTER = 1, ALIGN_RIGHT = 2;
 
     public static class Img {
         public final int w, h; public final int[] argb; public final boolean alpha;
         /** 0: titreşim yok, 1: yalnız satır bazlı (dosya küçük kalır) */
         public int dither = 1;
+        /** true: sıkıştırmasız (format 5) — saatin döndürdüğü ibreler için */
+        public boolean raw;
         public Img(int w, int h, int[] argb, boolean alpha) { this.w = w; this.h = h; this.argb = argb; this.alpha = alpha; }
     }
 
     /** Kadrandaki bir öğe */
     public static class Element {
-        int kind; // 4 = sabit resim, 5 = veriye göre resim listesi, 6 = sayı
+        int kind; // 4 = sabit resim, 5 = veriye göre resim listesi, 6 = sayı, 8 = ibre
         int[] ids; int x, y, dataType, dw, dh, align;
+        int px, py, radius; // ibre: dönme noktası (resim içinde) ve yarıçap
     }
 
     private final List<byte[]> images = new ArrayList<>();
@@ -63,6 +67,12 @@ public class FaceBuilder {
         e.dataType = dataType; e.dw = digitW; e.dh = digitH; e.align = align; elements.add(e);
     }
 
+    /** Saatin kendisi döndürdüğü ibre. Resim yukarı (12) bakar; (px,py) resim içindeki dönme noktası, (cx,cy) ekrandaki merkez. */
+    public void addHand(int id, int cx, int cy, int px, int py, int imgH, int dataType) {
+        Element e = new Element(); e.kind = 8; e.ids = new int[]{id}; e.x = cx; e.y = cy; e.px = px; e.py = py;
+        e.radius = Math.max(py, imgH - py); e.dataType = dataType; elements.add(e);
+    }
+
     /** Gün adı, ay adı gibi veriye göre seçilen resimler */
     public void addList(int[] ids, int x, int y, int dataType) {
         Element e = new Element(); e.kind = 5; e.ids = ids; e.x = x; e.y = y; e.dataType = dataType; elements.add(e);
@@ -70,6 +80,13 @@ public class FaceBuilder {
 
     // ---------- RLE kodlama ----------
     static byte[] encode(Img img) {
+        if (img.raw) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            u32(o, 5 | ((img.w & 0x7ff) << 10) | ((img.h & 0x7ff) << 21));
+            for (int y = 0; y < img.h; y++)
+                for (int x = 0; x < img.w; x++) { byte[] p = pixel(img.argb[y * img.w + x], true, x, y, 0); o.write(p, 0, 3); }
+            return o.toByteArray();
+        }
         int bpp = img.alpha ? 3 : 2;
         int fmt = img.alpha ? 25 : 24;
         ByteArrayOutputStream rows = new ByteArrayOutputStream();
@@ -150,6 +167,18 @@ public class FaceBuilder {
             if (e.kind == 4) {
                 pbVarint(inner, 1, e.ids[0]);
                 pbBytes(inner, 2, pos(e.x, e.y));
+            } else if (e.kind == 8) {
+                pbVarint(inner, 1, e.ids[0]);
+                ByteArrayOutputStream r = new ByteArrayOutputStream();
+                int rx = e.x - e.radius, ry = e.y - e.radius;
+                if (rx != 0) pbVarint(r, 1, rx);
+                if (ry != 0) pbVarint(r, 2, ry);
+                pbVarint(r, 3, 2 * e.radius);
+                pbVarint(r, 4, 2 * e.radius);
+                pbBytes(inner, 2, r.toByteArray());
+                pbBytes(inner, 3, pos(e.px, e.py));
+                pbVarint(inner, 5, 360);
+                pbVarint(inner, 6, e.dataType);
             } else if (e.kind == 5) {
                 pbBytes(inner, 1, ids(e.ids));
                 pbBytes(inner, 2, pos(e.x, e.y));

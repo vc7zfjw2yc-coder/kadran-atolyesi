@@ -34,7 +34,8 @@ public class FaceRenderer {
             "FiraSans-ExtraLight.ttf", "AnonymousPro-Bold.ttf", "CrimsonText-Bold.ttf"};
     public static final String[] FILLS = {"Gümüş", "Beyaz", "Renkli", "İki ton"};
     public static final String[] POSITIONS = {"Üstte", "Ortada", "Altta"};
-    public static final String[] TEMPLATES = {"Klasik", "Modüler", "Dev rakam", "Halka", "Minimal"};
+    public static final String[] TEMPLATES = {"Klasik", "Modüler", "Dev rakam", "Halka", "Minimal",
+            "Analog", "Analog spor", "Karma", "Gradyan rakam"};
 
     static final String[] DAYS = {"PZT", "SAL", "ÇAR", "PER", "CUM", "CMT", "PAZ"};
     static final String[] MONTHS = {"OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"};
@@ -53,7 +54,8 @@ public class FaceRenderer {
     // ---------------- yerleşim modeli ----------------
     /** Saatin çizeceği bir öğe; önizleme ve dosya aynı modelden üretilir */
     public static class Item {
-        int kind;          // 4 sabit, 5 liste, 6 sayı
+        int kind;          // 4 sabit, 5 liste, 6 sayı, 8 ibre
+        int px, py;        // ibre: resim içindeki dönme noktası (x, y = ekran merkezi)
         Bitmap[] imgs;     // sabit: 1 resim, liste: her değer için, sayı: 0..9
         int x, y, type, align, dw, dh;
         int sample;        // önizlemede gösterilecek değer
@@ -294,6 +296,10 @@ public class FaceRenderer {
             case 2: return Templates.giant(s);
             case 3: return Templates.rings(s);
             case 4: return Templates.minimal(s);
+            case 5: return Analog.classic(s);
+            case 6: return Analog.sport(s);
+            case 7: return Analog.hybrid(s);
+            case 8: return Templates.gradient(s);
             default: break;
         }
         Layout L = new Layout();
@@ -403,7 +409,12 @@ public class FaceRenderer {
         Canvas c = new Canvas(b);
         Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         for (Item it : L.items) {
-            if (it.kind == 4) c.drawBitmap(it.imgs[0], it.x, it.y, p);
+            if (it.kind == 8) {
+                c.save();
+                c.rotate(it.sample, it.x, it.y);
+                c.drawBitmap(it.imgs[0], it.x - it.px, it.y - it.py, p);
+                c.restore();
+            } else if (it.kind == 4) c.drawBitmap(it.imgs[0], it.x, it.y, p);
             else if (it.kind == 5) c.drawBitmap(it.imgs[Math.max(0, Math.min(it.imgs.length - 1, it.sample))], it.x, it.y, p);
             else {
                 String v = it.pad2 ? String.format("%02d", it.sample) : String.valueOf(it.sample);
@@ -437,10 +448,15 @@ public class FaceRenderer {
             int[] ids = done.get(it.imgs);
             if (ids == null) {
                 ids = new int[it.imgs.length];
-                for (int i = 0; i < ids.length; i++) ids[i] = fb.addImage(img(it.imgs[i], true));
+                for (int i = 0; i < ids.length; i++) {
+                    FaceBuilder.Img im = img(it.imgs[i], true);
+                    if (it.kind == 8) { im.raw = true; im.dither = 0; }
+                    ids[i] = fb.addImage(im);
+                }
                 done.put(it.imgs, ids);
             }
-            if (it.kind == 4) fb.addStatic(ids[0], it.x, it.y);
+            if (it.kind == 8) fb.addHand(ids[0], it.x, it.y, it.px, it.py, it.imgs[0].getHeight(), it.type);
+            else if (it.kind == 4) fb.addStatic(ids[0], it.x, it.y);
             else if (it.kind == 5) fb.addList(ids, it.x, it.y, it.type);
             else fb.addNumber(ids, it.x, it.y, it.type, it.dw, it.dh, it.align);
         }

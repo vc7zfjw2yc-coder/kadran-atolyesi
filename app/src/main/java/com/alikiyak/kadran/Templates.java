@@ -243,4 +243,60 @@ class Templates {
         }
         return L;
     }
+
+    // ---------------- Gradyan rakam ----------------
+    static FaceRenderer.Layout gradient(FaceRenderer.Design s) {
+        FaceRenderer.Layout L = new FaceRenderer.Layout();
+        L.bg = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(L.bg);
+        cv.drawColor(Color.BLACK);
+        int c1 = FaceRenderer.accent(s, 255), c2 = FaceRenderer.mix(s, 0.75f, 255);
+        float k = s.glow / 100f;
+        // yumuşak dalgalar
+        Paint wp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        for (int i = 0; i < 5; i++) {
+            android.graphics.Path path = new android.graphics.Path();
+            float base = H * (0.55f + i * 0.09f), amp = 26 + i * 6;
+            path.moveTo(0, H);
+            path.lineTo(0, base);
+            for (int x = 0; x <= W; x += 10)
+                path.lineTo(x, (float) (base + amp * Math.sin((x / (float) W) * Math.PI * 2 + i * 0.9)));
+            path.lineTo(W, H);
+            path.close();
+            int col = i % 2 == 0 ? c1 : c2;
+            wp.setShader(new LinearGradient(0, base - amp, 0, H,
+                    Color.argb((int) (90 * k), Color.red(col), Color.green(col), Color.blue(col)), Color.argb(0, 0, 0, 0), Shader.TileMode.CLAMP));
+            cv.drawPath(path, wp);
+        }
+        // rakamlar: üstten alta iki renk arası geçiş
+        Paint p = FaceRenderer.textPaint(s.font);
+        int targetH = s.size;
+        p.setTextSize(100);
+        Rect zb = new Rect();
+        p.getTextBounds("0", 0, 1, zb);
+        float ts = 100f * targetH * 0.92f / zb.height();
+        for (int pass = 0; pass < 6; pass++) {
+            p.setTextSize(ts);
+            float mw = 0;
+            for (int i = 0; i < 10; i++) mw = Math.max(mw, p.measureText(String.valueOf(i)));
+            int dw = (int) Math.ceil(mw) + 4, cw = (int) Math.ceil(p.measureText(":")) + 10;
+            if (4 * dw + cw <= W - 24) break;
+            ts *= (W - 24f) / (4 * dw + cw);
+        }
+        Clock c = new Clock();
+        int[] wh = new int[2];
+        c.hd = FaceRenderer.digitSet(p, ts, wh, FaceRenderer.mix(s, 0.2f, 255), c2);
+        c.md = c.hd; c.dw = wh[0]; c.dh = wh[1];
+        p.setTextSize(ts);
+        c.cw = (int) Math.ceil(p.measureText(":")) + 10;
+        c.colon = Bitmap.createBitmap(c.cw, c.dh, Bitmap.Config.ARGB_8888);
+        p.getTextBounds("0", 0, 1, zb);
+        p.setShader(new LinearGradient(0, 0, 0, c.dh, FaceRenderer.mix(s, 0.2f, 255), c2, Shader.TileMode.CLAMP));
+        new Canvas(c.colon).drawText(":", (c.cw - p.measureText(":")) / 2f, (c.dh + zb.height()) / 2f - c.dh * 0.04f, p);
+        p.setShader(null);
+        int y = s.position == 0 ? 50 : s.position == 1 ? (H - c.dh) / 2 - 40 : H - c.dh - 140;
+        hhmm(L, c, (W - (4 * c.dw + c.cw)) / 2, y);
+        if (s.date) date(L, s, smallFont(s), W / 2, y + c.dh + 14, 26, 1);
+        return L;
+    }
 }
