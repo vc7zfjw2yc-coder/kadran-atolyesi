@@ -316,9 +316,11 @@ class Weather {
         int[] sw = new int[2];
         Bitmap[] sd = FaceRenderer.digitSet(sp, 22, sw, Color.WHITE, Color.WHITE);
         Bitmap pct = FaceRenderer.textImage(sp, "%", 18, Color.WHITE);
-        FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(2, 22, Color.WHITE)}, W / 2 - 46, 12, 0, 0, 0, 0, 0, false);
-        FaceRenderer.add(L, 6, sd, W / 2 + 24, 12, FaceBuilder.TYPE_BATTERY, FaceBuilder.ALIGN_RIGHT, sw[0], sw[1], 85, false);
-        FaceRenderer.add(L, 4, new Bitmap[]{pct}, W / 2 + 26, 12 + sw[1] - pct.getHeight() - 4, 0, 0, 0, 0, 0, false);
+        if (s.battery) {
+            FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(2, 22, Color.WHITE)}, W / 2 - 46, 12, 0, 0, 0, 0, 0, false);
+            FaceRenderer.add(L, 6, sd, W / 2 + 24, 12, FaceBuilder.TYPE_BATTERY, FaceBuilder.ALIGN_RIGHT, sw[0], sw[1], 85, false);
+            FaceRenderer.add(L, 4, new Bitmap[]{pct}, W / 2 + 26, 12 + sw[1] - pct.getHeight() - 4, 0, 0, 0, 0, 0, false);
+        }
         // büyük hava resmi
         Bitmap[] icons = new Bitmap[24];
         for (int i = 0; i < 24; i++) icons[i] = icon(i, 140);
@@ -340,10 +342,12 @@ class Weather {
         int[] ww = new int[2];
         Bitmap[] words = FaceRenderer.wordSet(FaceRenderer.textPaint(sf), NAMES, 24, Color.WHITE, ww);
         FaceRenderer.add(L, 5, words, W / 2 - ww[0] / 2, rowY + (tw[1] - ww[1]) / 2, TYPE_ICON, 0, 0, 0, 11, false);
-        FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(1, 22, Color.rgb(255, 90, 100))}, W - 96, rowY + (tw[1] - 22) / 2, 0, 0, 0, 0, 0, false);
-        FaceRenderer.add(L, 6, td, W - 30, rowY, FaceBuilder.TYPE_HEART, FaceBuilder.ALIGN_RIGHT, tw[0], tw[1], 72, false);
+        if (s.heart) {
+            FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(1, 22, Color.rgb(255, 90, 100))}, W - 96, rowY + (tw[1] - 22) / 2, 0, 0, 0, 0, 0, false);
+            FaceRenderer.add(L, 6, td, W - 30, rowY, FaceBuilder.TYPE_HEART, FaceBuilder.ALIGN_RIGHT, tw[0], tw[1], 72, false);
+        }
         // tarih
-        Templates.date(L, s, sf, W / 2, rowY + tw[1] + 14, 24, 1);
+        if (s.date) Templates.date(L, s, sf, W / 2, rowY + tw[1] + 14, 24, 1);
         // büyük saat
         Templates.Clock ck = Templates.clock(s, s.font, Math.min(130, s.size), W - 40, 4, true);
         int cy = 288;
@@ -352,8 +356,8 @@ class Weather {
         int[] nw = new int[2];
         Bitmap[] nd = FaceRenderer.digitSet(sp, 26, nw, Color.WHITE, Color.WHITE);
         int by = Math.min(H - 50, cy + ck.dh + 30);
-        int[][] cols = {{0, FaceBuilder.TYPE_STEPS, 6240}, {3, FaceBuilder.TYPE_KCAL, 245}};
-        int colW = (W - 60) / cols.length;
+        int[][] cols = s.steps ? new int[][]{{0, FaceBuilder.TYPE_STEPS, 6240}, {3, FaceBuilder.TYPE_KCAL, 245}} : new int[0][];
+        int colW = (W - 60) / Math.max(1, cols.length);
         for (int i = 0; i < cols.length; i++) {
             int cx = 30 + colW * i + colW / 2;
             FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(cols[i][0], 24, acc)}, cx - 52, by + (nw[1] - 24) / 2, 0, 0, 0, 0, 0, false);
