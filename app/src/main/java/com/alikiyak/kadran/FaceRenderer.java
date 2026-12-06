@@ -35,7 +35,7 @@ public class FaceRenderer {
     public static final String[] FILLS = {"Gümüş", "Beyaz", "Renkli", "İki ton"};
     public static final String[] POSITIONS = {"Üstte", "Ortada", "Altta"};
     public static final String[] TEMPLATES = {"Klasik", "Modüler", "Dev rakam", "Halka", "Minimal",
-            "Analog", "Analog spor", "Karma", "Gradyan rakam", "Hava durumu", "Gökyüzü"};
+            "Analog", "Analog spor", "Karma", "Gradyan rakam", "Hava durumu", "Gökyüzü", "Süper Hava"};
 
     static final String[] DAYS = {"PZT", "SAL", "ÇAR", "PER", "CUM", "CMT", "PAZ"};
     static final String[] MONTHS = {"OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"};
@@ -303,6 +303,7 @@ public class FaceRenderer {
             case 8: return Templates.gradient(s);
             case 9: return Weather.layout(s);
             case 10: return Weather.sky(s);
+            case 11: return Weather.superWx(s);
             default: break;
         }
         Layout L = new Layout();

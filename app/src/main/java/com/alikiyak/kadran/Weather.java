@@ -284,4 +284,91 @@ class Weather {
         }
         return L;
     }
+
+    /** "Süper Hava" için üst gökyüzü: havaya göre renk, aşağıya doğru siyaha karışır */
+    static Bitmap skyFade(int g, int w, int h) {
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        int[][] p = WX_PAL[g];
+        for (int y = 0; y < h; y++) {
+            float t = y / (float) Math.max(1, h - 1);
+            float k = Math.min(1, t / 0.7f);
+            float al = t < 0.55f ? 1 : Math.max(0, 1 - (t - 0.55f) / 0.45f);
+            int col = Color.argb(Math.round(al * 255), Math.round(p[0][0] + (p[1][0] - p[0][0]) * k),
+                    Math.round(p[0][1] + (p[1][1] - p[0][1]) * k), Math.round(p[0][2] + (p[1][2] - p[0][2]) * k));
+            c.drawRect(0, y, w, y + 1, fill(col));
+        }
+        if (g == 2) {
+            int[][] stars = {{60, 50}, {110, 120}, {330, 40}, {370, 110}, {300, 150}, {40, 170}};
+            for (int[] st : stars) c.drawCircle(st[0], st[1], 2, fill(Color.argb(180, 255, 255, 255)));
+        }
+        return b;
+    }
+
+    /** "Süper Hava": tam ekran canlı gökyüzü, ortada büyük hava resmi, durum satırı, büyük saat + saniye, altta bilgiler */
+    static FaceRenderer.Layout superWx(FaceRenderer.Design s) {
+        FaceRenderer.Layout L = new FaceRenderer.Layout();
+        L.bg = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        new Canvas(L.bg).drawColor(Color.BLACK);
+        int sf = Templates.smallFont(s);
+        int acc = FaceRenderer.accent(s, 255);
+        Bitmap[] skySet = new Bitmap[8];
+        for (int g = 0; g < 8; g++) skySet[g] = skyFade(g, W, 290);
+        Bitmap[] skies = new Bitmap[24];
+        for (int i = 0; i < 24; i++) skies[i] = skySet[WX_GROUP[i]];
+        FaceRenderer.add(L, 5, skies, 0, 0, TYPE_ICON, 0, 0, 0, 11, false);
+        Paint sp = FaceRenderer.textPaint(sf);
+        // üstte pil
+        int[] sw = new int[2];
+        Bitmap[] sd = FaceRenderer.digitSet(sp, 22, sw, Color.WHITE, Color.WHITE);
+        Bitmap pct = FaceRenderer.textImage(sp, "%", 18, Color.WHITE);
+        FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(2, 22, Color.WHITE)}, W / 2 - 46, 12, 0, 0, 0, 0, 0, false);
+        FaceRenderer.add(L, 6, sd, W / 2 + 24, 12, FaceBuilder.TYPE_BATTERY, FaceBuilder.ALIGN_RIGHT, sw[0], sw[1], 85, false);
+        FaceRenderer.add(L, 4, new Bitmap[]{pct}, W / 2 + 26, 12 + sw[1] - pct.getHeight() - 4, 0, 0, 0, 0, 0, false);
+        // büyük hava resmi
+        Bitmap[] icons = new Bitmap[24];
+        for (int i = 0; i < 24; i++) icons[i] = icon(i, 140);
+        FaceRenderer.add(L, 5, icons, (W - 140) / 2, 40, TYPE_ICON, 0, 0, 0, 11, false);
+        // durum satırı: sıcaklık | durum | nabız
+        int rowY = 192;
+        int[] tw = new int[2];
+        Bitmap[] td = FaceRenderer.digitSet(sp, 30, tw, Color.WHITE, Color.WHITE);
+        int[] uw = new int[2];
+        Bitmap[] units = FaceRenderer.wordSet(FaceRenderer.textPaint(sf), new String[]{"°C", "°F"}, 22, Color.WHITE, uw);
+        Bitmap minus = Bitmap.createBitmap(tw[0] * 2 / 3, tw[1], Bitmap.Config.ARGB_8888);
+        new Canvas(minus).drawRect(2, tw[1] * 0.46f, minus.getWidth() - 2, tw[1] * 0.56f, fill(Color.WHITE));
+        int tRight = 96;
+        FaceRenderer.Item temp = new FaceRenderer.Item();
+        temp.kind = 6; temp.imgs = td; temp.x = tRight; temp.y = rowY; temp.type = TYPE_TEMP; temp.align = FaceBuilder.ALIGN_RIGHT;
+        temp.dw = tw[0]; temp.dh = tw[1]; temp.sample = 24; temp.minus = minus;
+        L.items.add(temp);
+        FaceRenderer.add(L, 5, units, tRight + 2, rowY + 2, TYPE_UNIT, 0, 0, 0, 0, false);
+        int[] ww = new int[2];
+        Bitmap[] words = FaceRenderer.wordSet(FaceRenderer.textPaint(sf), NAMES, 24, Color.WHITE, ww);
+        FaceRenderer.add(L, 5, words, W / 2 - ww[0] / 2, rowY + (tw[1] - ww[1]) / 2, TYPE_ICON, 0, 0, 0, 11, false);
+        FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(1, 22, Color.rgb(255, 90, 100))}, W - 96, rowY + (tw[1] - 22) / 2, 0, 0, 0, 0, 0, false);
+        FaceRenderer.add(L, 6, td, W - 30, rowY, FaceBuilder.TYPE_HEART, FaceBuilder.ALIGN_RIGHT, tw[0], tw[1], 72, false);
+        // tarih
+        Templates.date(L, s, sf, W / 2, rowY + tw[1] + 14, 24, 1);
+        // büyük saat + saniye
+        int[] secW = new int[2];
+        Bitmap[] sec = FaceRenderer.digitSet(FaceRenderer.textPaint(s.font), 44, secW, acc, acc);
+        Templates.Clock ck = Templates.clock(s, s.font, Math.min(120, s.size), W - 40 - 2 * secW[0] - 10, 4, true);
+        int total = 4 * ck.dw + ck.cw + 10 + 2 * secW[0];
+        int cx0 = (W - total) / 2, cy = 288;
+        Templates.hhmm(L, ck, cx0, cy);
+        FaceRenderer.add(L, 6, sec, cx0 + 4 * ck.dw + ck.cw + 10, cy + ck.dh - secW[1] - 4, 14, 0, secW[0], secW[1], 36, true);
+        // altta adım ve kalori
+        int[] nw = new int[2];
+        Bitmap[] nd = FaceRenderer.digitSet(sp, 26, nw, Color.WHITE, Color.WHITE);
+        int by = Math.min(H - 50, cy + ck.dh + 30);
+        int[][] cols = {{0, FaceBuilder.TYPE_STEPS, 6240}, {3, FaceBuilder.TYPE_KCAL, 245}};
+        int colW = (W - 60) / cols.length;
+        for (int i = 0; i < cols.length; i++) {
+            int cx = 30 + colW * i + colW / 2;
+            FaceRenderer.add(L, 4, new Bitmap[]{FaceRenderer.icon(cols[i][0], 24, acc)}, cx - 52, by + (nw[1] - 24) / 2, 0, 0, 0, 0, 0, false);
+            FaceRenderer.add(L, 6, nd, cx - 22, by, cols[i][1], 0, nw[0], nw[1], cols[i][2], false);
+        }
+        return L;
+    }
 }
