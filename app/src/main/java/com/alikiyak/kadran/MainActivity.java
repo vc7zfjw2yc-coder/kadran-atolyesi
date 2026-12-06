@@ -154,6 +154,50 @@ public class MainActivity extends Activity {
         status.setPadding(0, px(8), 0, px(8));
         col.addView(status);
 
+        // KIE OS'suz kullanım
+        TextView kh = label("KIE OS olmadan");
+        kh.setPadding(0, px(22), 0, px(4));
+        col.addView(kh);
+        android.widget.CheckBox auto = new android.widget.CheckBox(this);
+        auto.setText("Saati ve hava durumunu saatte bir otomatik güncelle");
+        auto.setTextColor(INK); auto.setTextSize(15);
+        auto.setChecked(prefs.getBoolean("auto", false));
+        auto.setOnCheckedChangeListener((cbx, on) -> {
+            if (on && !haveLocation()) { auto.setChecked(false); return; }
+            prefs.edit().putBoolean("auto", on).apply();
+            SyncJob.schedule(this, on);
+            status.setText(on ? "Otomatik güncelleme açık. İlk güncelleme bir saat içinde." : "Otomatik güncelleme kapalı.");
+        });
+        col.addView(auto);
+        android.widget.CheckBox nt = new android.widget.CheckBox(this);
+        nt.setText("Telefon bildirimlerini saate ilet");
+        nt.setTextColor(INK); nt.setTextSize(15);
+        nt.setChecked(prefs.getBoolean("notif", false));
+        nt.setOnCheckedChangeListener((cbx, on) -> {
+            prefs.edit().putBoolean("notif", on).apply();
+            if (on && !notifAccess()) {
+                status.setText("Açılan listede Kadran Atölyesi'ne bildirim erişimi ver, sonra geri dön.");
+                startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+            }
+        });
+        col.addView(nt);
+        Button sync = button("Saati şimdi ayarla", false);
+        sync.setOnClickListener(v -> {
+            String addr = prefs.getString("dev", null);
+            BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+            if (ad == null || !ad.isEnabled() || addr == null) { status.setText("Bluetooth'u aç ve saati seç."); return; }
+            status.setTextColor(MUTE);
+            status.setText("Saat ayarlanıyor…");
+            new Uploader(this, new Uploader.Listener() {
+                public void log(String s) { ui.post(() -> status.setText(s)); }
+                public void progress(int p) {}
+                public void done(boolean ok, String m) { ui.post(() -> { status.setText(m); status.setTextColor(ok ? 0xFF7CE0A6 : 0xFFFF8A80); }); }
+            }).upload(ad.getRemoteDevice(addr), null, 0, null, null);
+        });
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48));
+        sl.topMargin = px(6);
+        col.addView(sync, sl);
+
         Button wx = button("Hava durumunu gönder", false);
         wx.setOnClickListener(v -> sendWeatherOnly());
         LinearLayout.LayoutParams wl2 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48));
@@ -211,6 +255,11 @@ public class MainActivity extends Activity {
                 });
             }
         }).upload(ad.getRemoteDevice(addr), file, id);
+    }
+
+    boolean notifAccess() {
+        String l = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        return l != null && l.contains(getPackageName());
     }
 
     boolean haveLocationQuiet() {

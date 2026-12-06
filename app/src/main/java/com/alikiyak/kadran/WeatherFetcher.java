@@ -85,9 +85,17 @@ class WeatherFetcher {
     }
 
     static Result fetch(Context ctx) throws Exception {
-        Location l = location(ctx);
-        if (l == null) throw new Exception("konum bulunamadı (konumu açıp bir haritada konumunu göster, sonra tekrar dene)");
-        double lat = l.getLatitude(), lon = l.getLongitude();
+        android.content.SharedPreferences prefs = ctx.getSharedPreferences("kadran", Context.MODE_PRIVATE);
+        Location l = null;
+        try { l = location(ctx); } catch (Exception ignored) {}
+        double lat, lon;
+        if (l != null) {
+            lat = l.getLatitude(); lon = l.getLongitude();
+            // arka planda konum alınamayabilir; son konumu sakla
+            prefs.edit().putString("lat", String.valueOf(lat)).putString("lon", String.valueOf(lon)).apply();
+        } else if (prefs.getString("lat", null) != null) {
+            lat = Double.parseDouble(prefs.getString("lat", "0")); lon = Double.parseDouble(prefs.getString("lon", "0"));
+        } else throw new Exception("konum bulunamadı (konumu açıp bir haritada konumunu göster, sonra tekrar dene)");
         String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
                 "&current=temperature_2m,relative_humidity_2m,weather_code,surface_pressure,wind_speed_10m,visibility,uv_index" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto", lat, lon);

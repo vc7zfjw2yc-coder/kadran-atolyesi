@@ -46,19 +46,30 @@ public class Uploader {
 
     /** file null ise yalnız hava durumu gönderilir */
     public void upload(BluetoothDevice dev, byte[] file, int faceId, byte[] weather) {
-        new Thread(() -> {
+        upload(dev, file, faceId, weather, null);
+    }
+
+    /** Hepsi isteğe bağlı: kadran, hava durumu, bildirim. Saat her bağlantıda telefonla eşitlenir. */
+    public void upload(BluetoothDevice dev, byte[] file, int faceId, byte[] weather, byte[] notif) {
+        new Thread(() -> runSync(dev, file, faceId, weather, notif)).start();
+    }
+
+    /** Aynı iş parçacığında çalışır (arka plan işleri için) */
+    public void runSync(BluetoothDevice dev, byte[] file, int faceId, byte[] weather, byte[] notif) {
+        {
             try {
-                run(dev, file, faceId, weather);
-                L.done(true, file == null ? "Hava durumu saate gönderildi." : weather != null ? "Kadran ve hava durumu saate gönderildi." : "Kadran saate gönderildi.");
+                run(dev, file, faceId, weather, notif);
+                L.done(true, file != null ? (weather != null ? "Kadran ve hava durumu saate gönderildi." : "Kadran saate gönderildi.")
+                        : weather != null ? "Hava durumu saate gönderildi." : notif != null ? "Bildirim iletildi." : "Saat ayarlandı.");
             } catch (Exception e) {
                 L.done(false, "Hata: " + e.getMessage());
             } finally {
                 if (gatt != null) { try { gatt.disconnect(); gatt.close(); } catch (Exception ignored) {} }
             }
-        }).start();
+        }
     }
 
-    private void run(BluetoothDevice dev, byte[] file, int faceId, byte[] weather) throws Exception {
+    private void run(BluetoothDevice dev, byte[] file, int faceId, byte[] weather, byte[] notif) throws Exception {
         L.log("Saate bağlanılıyor…");
         if (Build.VERSION.SDK_INT >= 23) gatt = dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE);
         else gatt = dev.connectGatt(ctx, false, cb);
@@ -81,6 +92,13 @@ public class Uploader {
         Thread.sleep(400);
         cmdQ.clear(); fileQ.clear();
 
+        // saat ve tarihi telefonla eşitle (KIE OS her bağlantıda bunu yapıyor)
+        cmd(cw, 0x04, 0x71, timePayload());
+        try { waitCmd(0x01, 5); } catch (Exception ignored) {}
+        if (notif != null) {
+            cmd(cw, 0x79, 0x71, notif);
+            try { waitCmd(0x01, 5); } catch (Exception ignored) {}
+        }
         if (file != null) sendFile(cw, fc, fd, file, faceId);
         if (weather != null) {
             L.log("Hava durumu gönderiliyor…");
@@ -221,6 +239,47 @@ public class Uploader {
     }
 
     static String hex(byte[] b) { StringBuilder sb = new StringBuilder(); for (byte x : b) sb.append(String.format("%02x", x)); return sb.toString(); }
+
+    /** Yerel saat: yıl(2) ay gün saat dakika saniye 01 00 01 saat_dilimi 00 (KIE OS kaydından) */
+    static byte[] timePayload() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int y = c.get(java.util.Calendar.YEAR);
+        int tz = c.getTimeZone().getOffset(c.getTimeInMillis()) / 3600000;
+        return new byte[]{(byte) y, (byte) (y >> 8), (byte) (c.get(java.util.Calendar.MONTH) + 1), (byte) c.get(java.util.Calendar.DAY_OF_MONTH),
+                (byte) c.get(java.util.Calendar.HOUR_OF_DAY), (byte) c.get(java.util.Calendar.MINUTE), (byte) c.get(java.util.Calendar.SECOND),
+                1, 0, 1, (byte) tz, 0};
+    }
+
+    /** Bildirim paketi: [kalan uzunluk(2)][5 sıfır] + kayıtlar [uzunluk(2)][etiket][değer]: 1 tür, 2 başlık, 3 metin, 4 zaman */
+    static byte[] notifPayload(String title, String text) {
+        java.io.ByteArrayOutputStream e = new java.io.ByteArrayOutputStream();
+        entry(e, 1, new byte[]{0x0e});
+        entry(e, 2, cut(title, 60));
+        entry(e, 3, cut(text, 200));
+        entry(e, 4, new java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss", java.util.Locale.US).format(new java.util.Date()).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        byte[] body = e.toByteArray();
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        int rest = body.length + 5;
+        o.write(rest); o.write(rest >> 8);
+        for (int i = 0; i < 5; i++) o.write(0);
+        o.write(body, 0, body.length);
+        return o.toByteArray();
+    }
+
+    static void entry(java.io.ByteArrayOutputStream o, int tag, byte[] v) {
+        int l = v.length + 1;
+        o.write(l); o.write(l >> 8); o.write(tag); o.write(v, 0, v.length);
+    }
+
+    /** UTF-8 sınırında keserek en fazla n bayt */
+    static byte[] cut(String s, int n) {
+        if (s == null) s = "";
+        byte[] b = s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (b.length <= n) return b;
+        int end = n;
+        while (end > 0 && (b[end] & 0xC0) == 0x80) end--;
+        return java.util.Arrays.copyOf(b, end);
+    }
 
     static byte[] le32(int v) { return new byte[]{(byte) v, (byte) (v >> 8), (byte) (v >> 16), (byte) (v >> 24)}; }
 
