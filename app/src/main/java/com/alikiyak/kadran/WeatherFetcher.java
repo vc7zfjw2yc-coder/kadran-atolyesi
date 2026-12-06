@@ -26,27 +26,32 @@ class WeatherFetcher {
 
     static class Result { byte[] payload; String summary; }
 
-    /** Open-Meteo (WMO) hava kodunu saatin kullandığı koda çevirir (Çin meteoroloji kodları) */
-    static int toWatch(int wmo) {
+    /** Open-Meteo (WMO) kodunu saatin kullandığı Yahoo hava koduna çevirir (saatte simge testiyle doğrulandı) */
+    static int toWatch(int wmo) { return toWatch(wmo, true); }
+
+    static int toWatch(int wmo, boolean day) {
         switch (wmo) {
-            case 0: case 1: return 0;        // açık
-            case 2: return 1;                // parçalı bulutlu
-            case 3: return 2;                // kapalı
-            case 45: case 48: return 18;     // sis
-            case 51: case 53: case 55: case 61: return 7;  // çisenti / hafif yağmur
-            case 63: return 8;               // yağmur
-            case 65: return 9;               // kuvvetli yağmur
-            case 56: case 57: case 66: case 67: return 19; // donan yağmur
-            case 71: case 77: return 14;     // hafif kar
-            case 73: return 15;              // kar
-            case 75: return 16;              // yoğun kar
-            case 80: case 81: return 3;      // sağanak
-            case 82: return 10;              // kuvvetli sağanak
-            case 85: return 13;              // kar sağanağı
-            case 86: return 17;              // tipi
-            case 95: return 4;               // gök gürültülü sağanak
-            case 96: case 99: return 5;      // dolu ile gök gürültüsü
-            default: return 1;
+            case 0: return day ? 32 : 31;          // açık
+            case 1: return day ? 34 : 33;          // çoğunlukla açık
+            case 2: return day ? 30 : 29;          // parçalı bulutlu
+            case 3: return 26;                     // kapalı
+            case 45: case 48: return 20;           // sis
+            case 51: case 53: case 55: return 9;   // çisenti
+            case 56: case 57: return 8;            // donan çisenti
+            case 61: return 11;                    // hafif yağmur
+            case 63: case 65: return 12;           // yağmur
+            case 66: case 67: return 10;           // donan yağmur
+            case 71: return 14;                    // hafif kar
+            case 73: return 16;                    // kar
+            case 75: return 41;                    // yoğun kar
+            case 77: return 13;                    // kar taneleri
+            case 80: case 81: return 40;           // sağanak
+            case 82: return 12;                    // kuvvetli sağanak
+            case 85: return 46;                    // kar sağanağı
+            case 86: return 43;                    // yoğun kar sağanağı
+            case 95: return 4;                     // gök gürültülü fırtına
+            case 96: case 99: return 3;            // şiddetli fırtına / dolu
+            default: return 26;
         }
     }
 
@@ -97,7 +102,7 @@ class WeatherFetcher {
             lat = Double.parseDouble(prefs.getString("lat", "0")); lon = Double.parseDouble(prefs.getString("lon", "0"));
         } else throw new Exception("konum bulunamadı (konumu açıp bir haritada konumunu göster, sonra tekrar dene)");
         String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,pressure_msl,wind_speed_10m,visibility,uv_index" +
+                "&current=temperature_2m,apparent_temperature,is_day,relative_humidity_2m,weather_code,pressure_msl,wind_speed_10m,visibility,uv_index" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto", lat, lon);
         JSONObject j = new JSONObject(get(url));
         JSONObject cur = j.getJSONObject("current");
@@ -128,7 +133,8 @@ class WeatherFetcher {
         tlv(o, 0x02, cb);
         int feels = (int) Math.round(cur.optDouble("apparent_temperature", temp));
         // Saatte denenerek bulunan alanlar: 03 hava kodu, 04 şimdiki sıcaklık, 05 nem, 08 en düşük, 09 en yüksek, 0a hissedilen
-        tlv(o, 0x03, new byte[]{(byte) toWatch(code)});
+        boolean isDay = cur.optDouble("is_day", 1) == 1;
+        tlv(o, 0x03, new byte[]{(byte) toWatch(code, isDay)});
         tlv(o, 0x04, new byte[]{(byte) temp});
         tlv(o, 0x08, new byte[]{(byte) Math.round(mn.getDouble(0))});
         tlv(o, 0x09, new byte[]{(byte) Math.round(mx.getDouble(0))});
