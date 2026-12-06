@@ -412,7 +412,9 @@ public class FaceRenderer {
         FaceBuilder fb = new FaceBuilder();
         fb.setFaceNumber(901);
         Bitmap full = compose(L);
-        fb.setPreview(img(Bitmap.createScaledBitmap(full, FaceBuilder.PW, FaceBuilder.PH, true), false));
+        FaceBuilder.Img pv = img(Bitmap.createScaledBitmap(full, FaceBuilder.PW, FaceBuilder.PH, true), false);
+        pv.dither = 0;
+        fb.setPreview(pv);
         int bgId = fb.addImage(img(L.bg, false));
         fb.addStatic(bgId, 0, 0);
         java.util.IdentityHashMap<Bitmap[], int[]> done = new java.util.IdentityHashMap<>();

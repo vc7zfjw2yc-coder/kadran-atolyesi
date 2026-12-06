@@ -38,6 +38,7 @@ public class Uploader {
     private final BlockingQueue<byte[]> fileQ = new LinkedBlockingQueue<>();
     private volatile boolean connected;
     private int mtu = 23;
+    public static int lastSize;
 
     public Uploader(Context c, Listener l) { ctx = c; L = l; }
 
@@ -92,6 +93,7 @@ public class Uploader {
         waitCmd(0x01, 8);
 
         int size = file.length;
+        lastSize = size;
         byte[] s4 = le32(size + 4), sz = le32(size);
         write(fc, new byte[]{1, s4[0], s4[1], s4[2], s4[3]}, false);
         expectFile((byte) 1, 10);
@@ -100,6 +102,7 @@ public class Uploader {
         expectFile((byte) 2, 10);
 
         L.log("Kadran gönderiliyor (" + (size / 1024) + " KB)…");
+        lastSize = size;
         int sent = 0;
         boolean fin = false;
         while (sent < size) {
@@ -163,7 +166,7 @@ public class Uploader {
             byte[] m = fileQ.poll(end - System.currentTimeMillis(), TimeUnit.MILLISECONDS);
             if (m == null) break;
             if (m.length >= 2 && m[0] == code) {
-                if (m[1] != 1) throw new Exception("saat adımı reddetti (" + code + ", yanıt " + hex(m) + ")");
+                if (m[1] != 1) throw new Exception("saat adımı reddetti (" + code + ", yanıt " + hex(m) + ", dosya " + (lastSize / 1024) + " KB)");
                 return;
             }
             if (m.length >= 3 && m[0] == 3 && m[2] == 4) continue; // geç kalan son onay

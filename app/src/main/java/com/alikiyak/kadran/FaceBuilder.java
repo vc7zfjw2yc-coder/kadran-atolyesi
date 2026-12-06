@@ -26,6 +26,8 @@ public class FaceBuilder {
 
     public static class Img {
         public final int w, h; public final int[] argb; public final boolean alpha;
+        /** 0: titreşim yok, 1: yalnız satır bazlı (dosya küçük kalır) */
+        public int dither = 1;
         public Img(int w, int h, int[] argb, boolean alpha) { this.w = w; this.h = h; this.argb = argb; this.alpha = alpha; }
     }
 
@@ -74,7 +76,7 @@ public class FaceBuilder {
         int[] lens = new int[img.h];
         for (int y = 0; y < img.h; y++) {
             byte[][] px = new byte[img.w][];
-            for (int x = 0; x < img.w; x++) px[x] = pixel(img.argb[y * img.w + x], img.alpha, x, y);
+            for (int x = 0; x < img.w; x++) px[x] = pixel(img.argb[y * img.w + x], img.alpha, x, y, img.dither);
             ByteArrayOutputStream r = new ByteArrayOutputStream();
             int x = 0;
             while (x < img.w) {
@@ -127,10 +129,13 @@ public class FaceBuilder {
     // 4x4 Bayer matrisi: RGB565'e geçerken renk geçişlerinde bant (halka) oluşmasın
     static final int[] BAYER = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
-    static byte[] pixel(int argb, boolean alpha, int x, int y) {
+    // Satır bazlı eşik: aynı satırdaki aynı renkler aynı kalır, böylece RLE sıkıştırması bozulmaz
+    static final int[] ROWS = {0, 8, 4, 12, 2, 10, 6, 14};
+
+    static byte[] pixel(int argb, boolean alpha, int x, int y, int dither) {
         int a = (argb >>> 24) & 0xff, r = (argb >> 16) & 0xff, g = (argb >> 8) & 0xff, b = argb & 0xff;
         if (alpha && a == 0) { r = g = b = 0; }
-        int t = BAYER[((y & 3) << 2) | (x & 3)];
+        int t = dither == 0 ? 8 : ROWS[y & 7];
         int r5 = Math.min(31, (r + t / 2) >> 3), g6 = Math.min(63, (g + t / 4) >> 2), b5 = Math.min(31, (b + t / 2) >> 3);
         int c = (r5 << 11) | (g6 << 5) | b5;
         if (alpha) return new byte[]{(byte) (c >> 8), (byte) c, (byte) a};
