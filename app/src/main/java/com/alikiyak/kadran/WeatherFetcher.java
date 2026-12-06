@@ -1,0 +1,157 @@
+package com.alikiyak.kadran;
+
+import android.content.Context;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.Location;
+import android.location.LocationManager;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Telefonun konumuna göre hava durumunu Open-Meteo'dan (ücretsiz, anahtarsız) alır ve
+ * saatin hava komutu (0x78) için veri paketini hazırlar. Paket biçimi KIE OS Bluetooth kaydından çıkarıldı.
+ * Design: Ali Kıyak
+ */
+class WeatherFetcher {
+
+    static class Result { byte[] payload; String summary; }
+
+    /** Open-Meteo (WMO) hava kodunu saatin kullandığı koda çevirir (Çin meteoroloji kodları) */
+    static int toWatch(int wmo) {
+        switch (wmo) {
+            case 0: case 1: return 0;        // açık
+            case 2: return 1;                // parçalı bulutlu
+            case 3: return 2;                // kapalı
+            case 45: case 48: return 18;     // sis
+            case 51: case 53: case 55: case 61: return 7;  // çisenti / hafif yağmur
+            case 63: return 8;               // yağmur
+            case 65: return 9;               // kuvvetli yağmur
+            case 56: case 57: case 66: case 67: return 19; // donan yağmur
+            case 71: case 77: return 14;     // hafif kar
+            case 73: return 15;              // kar
+            case 75: return 16;              // yoğun kar
+            case 80: case 81: return 3;      // sağanak
+            case 82: return 10;              // kuvvetli sağanak
+            case 85: return 13;              // kar sağanağı
+            case 86: return 17;              // tipi
+            case 95: return 4;               // gök gürültülü sağanak
+            case 96: case 99: return 5;      // dolu ile gök gürültüsü
+            default: return 1;
+        }
+    }
+
+    static String name(int wmo) {
+        if (wmo <= 1) return "Açık";
+        if (wmo == 2) return "Parçalı bulutlu";
+        if (wmo == 3) return "Kapalı";
+        if (wmo == 45 || wmo == 48) return "Sisli";
+        if (wmo >= 51 && wmo <= 67) return "Yağmurlu";
+        if (wmo >= 71 && wmo <= 77) return "Karlı";
+        if (wmo >= 80 && wmo <= 82) return "Sağanak";
+        if (wmo == 85 || wmo == 86) return "Kar sağanağı";
+        return "Fırtına";
+    }
+
+    @SuppressWarnings("MissingPermission")
+    static Location location(Context c) {
+        LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+        Location best = null;
+        for (String p : lm.getProviders(true)) {
+            Location l = lm.getLastKnownLocation(p);
+            if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+        }
+        return best;
+    }
+
+    static String get(String u) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
+        h.setConnectTimeout(15000); h.setReadTimeout(15000);
+        try (InputStream in = h.getInputStream()) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] b = new byte[4096]; int n;
+            while ((n = in.read(b)) > 0) o.write(b, 0, n);
+            return new String(o.toByteArray(), StandardCharsets.UTF_8);
+        } finally { h.disconnect(); }
+    }
+
+    static Result fetch(Context ctx) throws Exception {
+        Location l = location(ctx);
+        if (l == null) throw new Exception("konum bulunamadı (konumu açıp bir haritada konumunu göster, sonra tekrar dene)");
+        double lat = l.getLatitude(), lon = l.getLongitude();
+        String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
+                "&current=temperature_2m,relative_humidity_2m,weather_code,surface_pressure,wind_speed_10m,visibility,uv_index" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto", lat, lon);
+        JSONObject j = new JSONObject(get(url));
+        JSONObject cur = j.getJSONObject("current");
+        JSONObject daily = j.getJSONObject("daily");
+        JSONArray dc = daily.getJSONArray("weather_code"), mx = daily.getJSONArray("temperature_2m_max"), mn = daily.getJSONArray("temperature_2m_min");
+        int aqi = 30;
+        try {
+            JSONObject a = new JSONObject(get(String.format(Locale.US,
+                    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=european_aqi", lat, lon)));
+            aqi = (int) Math.round(a.getJSONObject("current").getDouble("european_aqi"));
+        } catch (Exception ignored) {}
+        String city = "Konum";
+        try {
+            List<Address> as = new Geocoder(ctx, new Locale("tr", "TR")).getFromLocation(lat, lon, 1);
+            if (as != null && !as.isEmpty()) {
+                Address a = as.get(0);
+                city = a.getSubAdminArea() != null ? a.getSubAdminArea() : a.getLocality() != null ? a.getLocality() : a.getAdminArea();
+                if (city == null) city = "Konum";
+            }
+        } catch (Exception ignored) {}
+
+        int code = cur.getInt("weather_code");
+        int temp = (int) Math.round(cur.getDouble("temperature_2m"));
+        int hum = (int) Math.round(cur.getDouble("relative_humidity_2m"));
+        int press = (int) Math.round(cur.getDouble("surface_pressure"));
+        double wind = cur.getDouble("wind_speed_10m");
+        int vis = (int) Math.round(cur.optDouble("visibility", 10000));
+        int uv = (int) Math.round(cur.optDouble("uv_index", 0));
+
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        o.write(0);
+        byte[] cb = city.getBytes(StandardCharsets.UTF_8);
+        if (cb.length > 24) { city = city.substring(0, 10); cb = city.getBytes(StandardCharsets.UTF_8); }
+        tlv(o, 0x02, cb);
+        tlv(o, 0x03, new byte[]{(byte) Math.max(0, Math.min(255, aqi))});
+        tlv(o, 0x04, new byte[]{(byte) toWatch(code)});
+        tlv(o, 0x08, new byte[]{(byte) Math.round(mn.getDouble(0))});
+        tlv(o, 0x09, new byte[]{(byte) Math.round(mx.getDouble(0))});
+        tlv(o, 0x05, new byte[]{(byte) hum});
+        tlv(o, 0x0a, new byte[]{(byte) temp});
+        tlv(o, 0x0b, new byte[]{(byte) uv});
+        tlv(o, 0x11, le32(vis));
+        tlv(o, 0x0c, le32(press));
+        tlv(o, 0x1f, new byte[]{(byte) beaufort(wind)});
+        for (int d = 0; d < Math.min(3, dc.length()); d++) {
+            int wc = toWatch(dc.getInt(d));
+            tlv(o, 0x1d, new byte[]{(byte) (d + 1), (byte) wc, (byte) (wc >> 8),
+                    (byte) Math.round(mn.getDouble(d)), (byte) Math.round(mx.getDouble(d))});
+        }
+        Result r = new Result();
+        r.payload = o.toByteArray();
+        r.summary = city + ": " + temp + "°C, " + name(code) + " (" + Math.round(mn.getDouble(0)) + "° / " + Math.round(mx.getDouble(0)) + "°)";
+        return r;
+    }
+
+    static int beaufort(double kmh) {
+        double[] lim = {1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118};
+        int b = 0;
+        while (b < lim.length && kmh >= lim[b]) b++;
+        return b;
+    }
+
+    static void tlv(ByteArrayOutputStream o, int tag, byte[] v) { o.write(tag); o.write(v.length); o.write(v, 0, v.length); }
+    static byte[] le32(int v) { return new byte[]{(byte) v, (byte) (v >> 8), (byte) (v >> 16), (byte) (v >> 24)}; }
+}

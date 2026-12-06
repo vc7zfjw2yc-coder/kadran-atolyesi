@@ -154,6 +154,12 @@ public class MainActivity extends Activity {
         status.setPadding(0, px(8), 0, px(8));
         col.addView(status);
 
+        Button wx = button("Hava durumunu gönder", false);
+        wx.setOnClickListener(v -> sendWeatherOnly());
+        LinearLayout.LayoutParams wl2 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48));
+        wl2.topMargin = px(6);
+        col.addView(wx, wl2);
+
         Button test = button("Test dosyası gönder", false);
         test.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_GET_CONTENT);
@@ -207,6 +213,46 @@ public class MainActivity extends Activity {
         }).upload(ad.getRemoteDevice(addr), file, id);
     }
 
+    boolean haveLocationQuiet() {
+        return android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    boolean haveLocation() {
+        if (android.os.Build.VERSION.SDK_INT < 23) return true;
+        if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
+        requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION}, 3);
+        status.setText("Konum izni verince tekrar bas. (Hava durumu konumuna göre alınır.)");
+        return false;
+    }
+
+    void sendWeatherOnly() {
+        String addr = prefs.getString("dev", null);
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        if (ad == null || !ad.isEnabled()) { status.setText("Bluetooth kapalı. Önce Bluetooth'u aç."); return; }
+        if (addr == null) { chooseDevice(); return; }
+        if (!haveLocation()) return;
+        send.setEnabled(false);
+        status.setTextColor(MUTE);
+        status.setText("Hava durumu alınıyor…");
+        new Thread(() -> {
+            WeatherFetcher.Result w;
+            try { w = WeatherFetcher.fetch(this); }
+            catch (Exception e) { ui.post(() -> { status.setText("Hava durumu alınamadı: " + e.getMessage()); send.setEnabled(true); }); return; }
+            final String sum = w.summary;
+            new Uploader(this, new Uploader.Listener() {
+                public void log(String s) { ui.post(() -> status.setText(sum + "\n" + s)); }
+                public void progress(int p) {}
+                public void done(boolean ok, String m) {
+                    ui.post(() -> {
+                        status.setText(sum + "\n" + m);
+                        status.setTextColor(ok ? 0xFF7CE0A6 : 0xFFFF8A80);
+                        send.setEnabled(true);
+                    });
+                }
+            }).upload(ad.getRemoteDevice(addr), null, 0, w.payload);
+        }).start();
+    }
+
     void sendFace() {
         String addr = prefs.getString("dev", null);
         BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
@@ -218,6 +264,10 @@ public class MainActivity extends Activity {
         status.setText("Kadran hazırlanıyor…");
         new Thread(() -> {
             byte[] file;
+            byte[] weather = null;
+            if (d.template == 9 && haveLocationQuiet()) {
+                try { weather = WeatherFetcher.fetch(this).payload; } catch (Exception ignored) {}
+            }
             try { file = FaceRenderer.buildFile(d); }
             catch (Exception e) { ui.post(() -> { status.setText("Kadran oluşturulamadı: " + e.getMessage()); send.setEnabled(true); }); return; }
             new Uploader(this, new Uploader.Listener() {
@@ -230,7 +280,7 @@ public class MainActivity extends Activity {
                         send.setEnabled(true);
                     });
                 }
-            }).upload(dev, file, FaceBuilder.crc16(file));
+            }).upload(dev, file, FaceBuilder.crc16(file), weather);
         }).start();
     }
 

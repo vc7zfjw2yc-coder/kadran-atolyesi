@@ -42,11 +42,14 @@ public class Uploader {
 
     public Uploader(Context c, Listener l) { ctx = c; L = l; }
 
-    public void upload(BluetoothDevice dev, byte[] file, int faceId) {
+    public void upload(BluetoothDevice dev, byte[] file, int faceId) { upload(dev, file, faceId, null); }
+
+    /** file null ise yalnız hava durumu gönderilir */
+    public void upload(BluetoothDevice dev, byte[] file, int faceId, byte[] weather) {
         new Thread(() -> {
             try {
-                run(dev, file, faceId);
-                L.done(true, "Kadran saate gönderildi.");
+                run(dev, file, faceId, weather);
+                L.done(true, file == null ? "Hava durumu saate gönderildi." : weather != null ? "Kadran ve hava durumu saate gönderildi." : "Kadran saate gönderildi.");
             } catch (Exception e) {
                 L.done(false, "Hata: " + e.getMessage());
             } finally {
@@ -55,7 +58,7 @@ public class Uploader {
         }).start();
     }
 
-    private void run(BluetoothDevice dev, byte[] file, int faceId) throws Exception {
+    private void run(BluetoothDevice dev, byte[] file, int faceId, byte[] weather) throws Exception {
         L.log("Saate bağlanılıyor…");
         if (Build.VERSION.SDK_INT >= 23) gatt = dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE);
         else gatt = dev.connectGatt(ctx, false, cb);
@@ -78,6 +81,18 @@ public class Uploader {
         Thread.sleep(400);
         cmdQ.clear(); fileQ.clear();
 
+        if (file != null) sendFile(cw, fc, fd, file, faceId);
+        if (weather != null) {
+            L.log("Hava durumu gönderiliyor…");
+            cmd(cw, 0x22, 0x71, new byte[]{1, 0});
+            waitCmd(0x01, 8);
+            cmd(cw, 0x78, 0x71, weather);
+            waitCmd(0x01, 8);
+        }
+    }
+
+    private void sendFile(BluetoothGattCharacteristic cw, BluetoothGattCharacteristic fc, BluetoothGattCharacteristic fd,
+                          byte[] file, int faceId) throws Exception {
         L.log("Saat hazırlanıyor…");
         cmd(cw, 0x19, 0x70, new byte[]{2});
         waitCmd(0x19, 8);
