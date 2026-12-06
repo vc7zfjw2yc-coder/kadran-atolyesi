@@ -196,29 +196,52 @@ class Weather {
     /** saatin 24 simgesinin hangi renk grubuna düştüğü */
     static final int[] WX_GROUP = {5, 2, 3, 4, 3, 5, 5, 0, 6, 4, 1, 1, 2, 6, 4, 5, 4, 5, 0, 6, 6, 3, 6, 7};
 
-    static Bitmap cardImage(int g, int w, int h) {
-        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
-        RectF r = new RectF(0, 0, w, h);
-        int[][] p = WX_PAL[g];
-        Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        gp.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
-                new int[]{Color.rgb(p[0][0], p[0][1], p[0][2]), Color.rgb(p[1][0], p[1][1], p[1][2]), Color.rgb(p[2][0], p[2][1], p[2][2])},
-                new float[]{0, 0.6f, 1}, android.graphics.Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, 30, 30, gp);
+    /** Kart renkleri, "Renk" seçimine göre (Mor: alacakaranlık, Mavi: gündüz, Turuncu: gün batımı, Buz: gece …) */
+    static final int[][][] COLOR_PAL = {
+            {{58, 30, 140}, {118, 80, 225}, {185, 150, 255}}, {{26, 84, 204}, {69, 148, 242}, {140, 204, 255}},
+            {{120, 40, 90}, {230, 90, 60}, {255, 175, 90}}, {{10, 90, 80}, {30, 160, 130}, {120, 220, 190}},
+            {{110, 30, 90}, {220, 70, 150}, {255, 150, 200}}, {{12, 22, 60}, {30, 55, 120}, {70, 100, 170}},
+            {{110, 15, 25}, {200, 40, 50}, {250, 110, 100}}, {{120, 80, 20}, {210, 150, 50}, {250, 210, 120}}};
+
+    static int[][] pal(FaceRenderer.Design s) { return COLOR_PAL[Math.max(0, Math.min(s.color, COLOR_PAL.length - 1))]; }
+
+    static int lerp(int a, int b, float k) { return Math.round(a + (b - a) * k); }
+
+    /** Kartı arka plana çizer (degrade satır satır düz renk) */
+    static void paintCard(Canvas c, RectF r, int[][] p, boolean night) {
         Path clip = new Path();
         clip.addRoundRect(r, 30, 30, Path.Direction.CW);
         c.save();
         c.clipPath(clip);
-        if (g == 2) {
+        int h = (int) (r.bottom - r.top);
+        for (int y = 0; y < h; y++) {
+            float t = y / (float) Math.max(1, h - 1);
+            int[] a = t < 0.6f ? p[0] : p[1], b = t < 0.6f ? p[1] : p[2];
+            float k = t < 0.6f ? t / 0.6f : (t - 0.6f) / 0.4f;
+            c.drawRect(r.left, r.top + y, r.right, r.top + y + 1, fill(Color.rgb(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k))));
+        }
+        if (night) {
             int[][] stars = {{300, 40}, {340, 90}, {250, 70}, {200, 30}, {360, 150}};
-            for (int[] st : stars) c.drawCircle(st[0], st[1], 2, fill(Color.argb(180, 255, 255, 255)));
-        } else if (g != 0) {
-            cloud(c, w - 70, h - 22, 170, Color.argb(31, 255, 255, 255));
-            cloud(c, 120, h + 6, 220, Color.argb(31, 255, 255, 255));
+            for (int[] st : stars) c.drawCircle(r.left + st[0], r.top + st[1], 2, fill(Color.argb(180, 255, 255, 255)));
+        } else {
+            cloud(c, r.right - 70, r.bottom - 22, 170, Color.argb(31, 255, 255, 255));
+            cloud(c, r.left + 120, r.bottom + 6, 220, Color.argb(31, 255, 255, 255));
         }
         c.restore();
-        return b;
+    }
+
+    /** Üstten aşağı siyaha karışan gökyüzü (Süper Hava) */
+    static void paintFade(Canvas c, int w, int h, int[][] p, boolean night) {
+        for (int y = 0; y < h; y++) {
+            float t = y / (float) Math.max(1, h - 1);
+            float k = Math.min(1, t / 0.7f);
+            float al = t < 0.55f ? 1 : Math.max(0, 1 - (t - 0.55f) / 0.45f);
+            c.drawRect(0, y, w, y + 1, fill(Color.argb(Math.round(al * 255), lerp(p[0][0], p[1][0], k), lerp(p[0][1], p[1][1], k), lerp(p[0][2], p[1][2], k))));
+        }
+        if (night) {
+            int[][] stars = {{60, 50}, {110, 120}, {330, 40}, {370, 110}, {300, 150}, {40, 170}};
+            for (int[] st : stars) c.drawCircle(st[0], st[1], 2, fill(Color.argb(180, 255, 255, 255)));
+        }
     }
 
     /** "Gökyüzü" kadranı: üstte gökyüzü kartı (canlı simge, sıcaklık, durum yazısı, tarih), altta büyük saat ve bilgiler */
@@ -226,13 +249,8 @@ class Weather {
         FaceRenderer.Layout L = new FaceRenderer.Layout();
         L.bg = FaceRenderer.background(s);
         RectF card = new RectF(14, 14, W - 14, 224);
+        paintCard(new Canvas(L.bg), card, pal(s), s.color == 5);
         int sf = Templates.smallFont(s);
-        // canlı kart: rengi havaya göre değişir (simgeyle aynı veri)
-        Bitmap[] cardSet = new Bitmap[8];
-        for (int g = 0; g < 8; g++) cardSet[g] = cardImage(g, (int) (card.right - card.left), (int) (card.bottom - card.top));
-        Bitmap[] cards = new Bitmap[24];
-        for (int i = 0; i < 24; i++) cards[i] = cardSet[WX_GROUP[i]];
-        FaceRenderer.add(L, 5, cards, (int) card.left, (int) card.top, TYPE_ICON, 0, 0, 0, 11, false);
         Bitmap[] icons = new Bitmap[24];
         for (int i = 0; i < 24; i++) icons[i] = icon(i, 124);
         FaceRenderer.add(L, 5, icons, 30, 34, TYPE_ICON, 0, 0, 0, 11, false);
@@ -285,26 +303,6 @@ class Weather {
         return L;
     }
 
-    /** "Süper Hava" için üst gökyüzü: havaya göre renk, aşağıya doğru siyaha karışır */
-    static Bitmap skyFade(int g, int w, int h) {
-        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
-        int[][] p = WX_PAL[g];
-        for (int y = 0; y < h; y++) {
-            float t = y / (float) Math.max(1, h - 1);
-            float k = Math.min(1, t / 0.7f);
-            float al = t < 0.55f ? 1 : Math.max(0, 1 - (t - 0.55f) / 0.45f);
-            int col = Color.argb(Math.round(al * 255), Math.round(p[0][0] + (p[1][0] - p[0][0]) * k),
-                    Math.round(p[0][1] + (p[1][1] - p[0][1]) * k), Math.round(p[0][2] + (p[1][2] - p[0][2]) * k));
-            c.drawRect(0, y, w, y + 1, fill(col));
-        }
-        if (g == 2) {
-            int[][] stars = {{60, 50}, {110, 120}, {330, 40}, {370, 110}, {300, 150}, {40, 170}};
-            for (int[] st : stars) c.drawCircle(st[0], st[1], 2, fill(Color.argb(180, 255, 255, 255)));
-        }
-        return b;
-    }
-
     /** "Süper Hava": tam ekran canlı gökyüzü, ortada büyük hava resmi, durum satırı, büyük saat + saniye, altta bilgiler */
     static FaceRenderer.Layout superWx(FaceRenderer.Design s) {
         FaceRenderer.Layout L = new FaceRenderer.Layout();
@@ -312,11 +310,7 @@ class Weather {
         new Canvas(L.bg).drawColor(Color.BLACK);
         int sf = Templates.smallFont(s);
         int acc = FaceRenderer.accent(s, 255);
-        Bitmap[] skySet = new Bitmap[8];
-        for (int g = 0; g < 8; g++) skySet[g] = skyFade(g, W, 290);
-        Bitmap[] skies = new Bitmap[24];
-        for (int i = 0; i < 24; i++) skies[i] = skySet[WX_GROUP[i]];
-        FaceRenderer.add(L, 5, skies, 0, 0, TYPE_ICON, 0, 0, 0, 11, false);
+        paintFade(new Canvas(L.bg), W, 290, pal(s), s.color == 5);
         Paint sp = FaceRenderer.textPaint(sf);
         // üstte pil
         int[] sw = new int[2];
