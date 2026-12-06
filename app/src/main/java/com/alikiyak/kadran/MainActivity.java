@@ -60,6 +60,9 @@ public class MainActivity extends Activity {
         d.style = prefs.getInt("style", 0); d.color = prefs.getInt("color", 0); d.font = Math.min(prefs.getInt("font", 0), FaceRenderer.FONTS.length - 1);
         d.fill = prefs.getInt("fill", 0); d.position = prefs.getInt("pos", 0); d.size = prefs.getInt("size", 150);
         d.glow = prefs.getInt("glow", 70);
+        if (d.style >= FaceRenderer.STYLES.length) d.style = 0;
+        d.date = prefs.getBoolean("date", true); d.steps = prefs.getBoolean("steps", true);
+        d.heart = prefs.getBoolean("heart", true); d.battery = prefs.getBoolean("battery", true);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
@@ -104,7 +107,7 @@ public class MainActivity extends Activity {
         panel.addView(label("Arka plan"));
         panel.addView(chips(FaceRenderer.STYLES, () -> d.style, v -> {
             d.style = v;
-            if (v == 4 && d.photo == null) pickPhoto();
+            if (v == FaceRenderer.STYLE_PHOTO && d.photo == null) pickPhoto();
         }));
         panel.addView(label("Renk"));
         panel.addView(swatches());
@@ -115,6 +118,11 @@ public class MainActivity extends Activity {
         panel.addView(label("Saat konumu"));
         panel.addView(chips(FaceRenderer.POSITIONS, () -> d.position, v -> d.position = v));
         panel.addView(slider("Saat boyutu", 90, 190, d.size, v -> d.size = v));
+        panel.addView(label("Kadranda göster"));
+        panel.addView(toggle("Tarih (gün, ay)", () -> d.date, v -> d.date = v));
+        panel.addView(toggle("Adım", () -> d.steps, v -> d.steps = v));
+        panel.addView(toggle("Nabız", () -> d.heart, v -> d.heart = v));
+        panel.addView(toggle("Pil", () -> d.battery, v -> d.battery = v));
         panel.addView(slider("Işık gücü", 10, 100, d.glow, v -> d.glow = v));
 
         // saat cihazı
@@ -168,11 +176,9 @@ public class MainActivity extends Activity {
     void refresh() {
         for (Runnable r : refreshers) r.run();
         prefs.edit().putInt("style", d.style).putInt("color", d.color).putInt("font", d.font).putInt("fill", d.fill)
-                .putInt("pos", d.position).putInt("size", d.size).putInt("glow", d.glow).apply();
-        Calendar c = Calendar.getInstance();
-        Bitmap bg = FaceRenderer.background(d);
-        FaceRenderer.Digits dg = FaceRenderer.digits(d);
-        preview.setImageBitmap(FaceRenderer.compose(bg, dg, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)));
+                .putInt("pos", d.position).putInt("size", d.size).putInt("glow", d.glow)
+                .putBoolean("date", d.date).putBoolean("steps", d.steps).putBoolean("heart", d.heart).putBoolean("battery", d.battery).apply();
+        preview.setImageBitmap(FaceRenderer.compose(FaceRenderer.layout(d)));
     }
 
     // ---------------- gönderme ----------------
@@ -208,9 +214,8 @@ public class MainActivity extends Activity {
         bar.setProgress(0);
         status.setText("Kadran hazırlanıyor…");
         new Thread(() -> {
-            Calendar c = Calendar.getInstance();
             byte[] file;
-            try { file = FaceRenderer.buildFile(d, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)); }
+            try { file = FaceRenderer.buildFile(d); }
             catch (Exception e) { ui.post(() -> { status.setText("Kadran oluşturulamadı: " + e.getMessage()); send.setEnabled(true); }); return; }
             new Uploader(this, new Uploader.Listener() {
                 public void log(String s) { ui.post(() -> status.setText(s)); }
@@ -289,7 +294,7 @@ public class MainActivity extends Activity {
             int s = 1; while (o.outWidth / (s * 2) >= 410 && o.outHeight / (s * 2) >= 502) s *= 2;
             BitmapFactory.Options o2 = new BitmapFactory.Options(); o2.inSampleSize = s;
             try (InputStream in = getContentResolver().openInputStream(u)) { d.photo = BitmapFactory.decodeStream(in, null, o2); }
-            d.style = 4;
+            d.style = FaceRenderer.STYLE_PHOTO;
             refresh();
         } catch (Exception e) { status.setText("Fotoğraf açılamadı."); }
     }
@@ -329,8 +334,22 @@ public class MainActivity extends Activity {
         return hs;
     }
 
+    interface BGetter { boolean get(); }
+    interface BSetter { void set(boolean v); }
+
+    View toggle(String name, BGetter g, BSetter st) {
+        android.widget.CheckBox cb = new android.widget.CheckBox(this);
+        cb.setText(name); cb.setTextSize(15); cb.setTextColor(INK);
+        cb.setChecked(g.get());
+        cb.setOnCheckedChangeListener((b, on) -> { st.set(on); refresh(); });
+        return cb;
+    }
+
     View swatches() {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
         LinearLayout row = new LinearLayout(this);
+        hs.addView(row);
         List<View> vs = new ArrayList<>();
         for (int i = 0; i < FaceRenderer.COLORS.length; i++) {
             final int idx = i;
@@ -352,7 +371,7 @@ public class MainActivity extends Activity {
                 vs.get(i).setBackground(g);
             }
         });
-        return row;
+        return hs;
     }
 
     View slider(String name, int min, int max, int val, Setter s) {

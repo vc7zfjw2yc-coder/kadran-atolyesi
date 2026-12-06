@@ -19,7 +19,10 @@ import java.util.List;
 public class FaceBuilder {
 
     public static final int W = 410, H = 502, PW = 200, PH = 244;
-    public static final int TYPE_HOUR = 12, TYPE_MINUTE = 13;
+    // Veri türleri (orijinal kadranlardan çıkarıldı)
+    public static final int TYPE_STEPS = 0, TYPE_KCAL = 1, TYPE_HEART = 2, TYPE_BATTERY = 9,
+            TYPE_HOUR = 12, TYPE_MINUTE = 13, TYPE_DAY = 17, TYPE_MONTH = 51, TYPE_WEEKDAY = 52;
+    public static final int ALIGN_LEFT = 0, ALIGN_CENTER = 1, ALIGN_RIGHT = 2;
 
     public static class Img {
         public final int w, h; public final int[] argb; public final boolean alpha;
@@ -28,8 +31,8 @@ public class FaceBuilder {
 
     /** Kadrandaki bir öğe */
     public static class Element {
-        int kind; // 4 = sabit resim, 6 = sayı
-        int[] ids; int x, y, dataType, dw, dh;
+        int kind; // 4 = sabit resim, 5 = veriye göre resim listesi, 6 = sayı
+        int[] ids; int x, y, dataType, dw, dh, align;
     }
 
     private final List<byte[]> images = new ArrayList<>();
@@ -50,8 +53,17 @@ public class FaceBuilder {
 
     /** 10 rakam resmi (0..9) ile saat/dakika gibi bir sayı öğesi */
     public void addNumber(int[] digitIds, int x, int y, int dataType, int digitW, int digitH) {
+        addNumber(digitIds, x, y, dataType, digitW, digitH, ALIGN_LEFT);
+    }
+
+    public void addNumber(int[] digitIds, int x, int y, int dataType, int digitW, int digitH, int align) {
         Element e = new Element(); e.kind = 6; e.ids = digitIds; e.x = x; e.y = y;
-        e.dataType = dataType; e.dw = digitW; e.dh = digitH; elements.add(e);
+        e.dataType = dataType; e.dw = digitW; e.dh = digitH; e.align = align; elements.add(e);
+    }
+
+    /** Gün adı, ay adı gibi veriye göre seçilen resimler */
+    public void addList(int[] ids, int x, int y, int dataType) {
+        Element e = new Element(); e.kind = 5; e.ids = ids; e.x = x; e.y = y; e.dataType = dataType; elements.add(e);
     }
 
     // ---------- RLE kodlama ----------
@@ -133,12 +145,15 @@ public class FaceBuilder {
             if (e.kind == 4) {
                 pbVarint(inner, 1, e.ids[0]);
                 pbBytes(inner, 2, pos(e.x, e.y));
+            } else if (e.kind == 5) {
+                pbBytes(inner, 1, ids(e.ids));
+                pbBytes(inner, 2, pos(e.x, e.y));
+                pbVarint(inner, 3, e.dataType);
             } else {
-                byte[] ids = new byte[e.ids.length];
-                for (int i = 0; i < ids.length; i++) ids[i] = (byte) e.ids[i];
-                pbBytes(inner, 1, ids);
+                pbBytes(inner, 1, ids(e.ids));
                 pbBytes(inner, 3, pos(e.x, e.y));
-                pbVarint(inner, 5, e.dataType);
+                if (e.align != 0) pbVarint(inner, 4, e.align);
+                if (e.dataType != 0) pbVarint(inner, 5, e.dataType);
                 pbVarint(inner, 21, e.dw);
                 pbVarint(inner, 22, e.dh);
                 pbVarint(inner, 23, 25);
@@ -149,6 +164,12 @@ public class FaceBuilder {
         }
         pbVarint(cfg, 5, 1);
         return cfg.toByteArray();
+    }
+
+    private static byte[] ids(int[] a) {
+        byte[] b = new byte[a.length];
+        for (int i = 0; i < a.length; i++) b[i] = (byte) a[i];
+        return b;
     }
 
     private static byte[] pos(int x, int y) {
