@@ -1,0 +1,346 @@
+package com.alikiyak.kadran;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Set;
+
+/** Kadran Atölyesi — Kieslect KS Pro için kendi saat kadranını tasarla ve gönder. Design: Ali Kıyak */
+public class MainActivity extends Activity {
+
+    static final int FACE_ID = 61001;
+    static final int PICK = 7;
+    static final int BG = 0xFF07070A, PANEL = 0xFF141419, LINE = 0xFF2A2A33, INK = 0xFFF2F2F5, MUTE = 0xFF9A9AA6;
+
+    final FaceRenderer.Design d = new FaceRenderer.Design();
+    final Handler ui = new Handler(Looper.getMainLooper());
+    ImageView preview;
+    TextView status, deviceLabel;
+    ProgressBar bar;
+    Button send;
+    SharedPreferences prefs;
+    final List<Runnable> refreshers = new ArrayList<>();
+    float dp;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        dp = getResources().getDisplayMetrics().density;
+        prefs = getSharedPreferences("kadran", MODE_PRIVATE);
+        d.style = prefs.getInt("style", 0); d.color = prefs.getInt("color", 0); d.font = prefs.getInt("font", 0);
+        d.fill = prefs.getInt("fill", 0); d.position = prefs.getInt("pos", 0); d.size = prefs.getInt("size", 150);
+        d.glow = prefs.getInt("glow", 70);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(BG);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(px(18), px(22), px(18), px(28));
+        sv.addView(col);
+
+        TextView title = text("Kadran Atölyesi", 28, INK, true);
+        col.addView(title);
+        TextView sub = text("Kieslect KS Pro için saat yazısıyla birlikte kendi kadranını yap.", 14, MUTE, false);
+        sub.setPadding(0, px(4), 0, px(16));
+        col.addView(sub);
+
+        // önizleme: saat gövdesi
+        FrameLayout watch = new FrameLayout(this);
+        GradientDrawable caseBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF3A3A42, 0xFF121216, 0xFF2A2A30});
+        caseBg.setCornerRadius(px(46));
+        watch.setBackground(caseBg);
+        watch.setPadding(px(10), px(10), px(10), px(10));
+        preview = new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_XY);
+        preview.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), px(36)); }
+        });
+        preview.setClipToOutline(true);
+        int pw = Math.min(getResources().getDisplayMetrics().widthPixels - px(110), px(260));
+        watch.addView(preview, new FrameLayout.LayoutParams(pw, pw * 502 / 410));
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        wl.gravity = Gravity.CENTER_HORIZONTAL; wl.bottomMargin = px(18);
+        col.addView(watch, wl);
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable pb = new GradientDrawable(); pb.setColor(PANEL); pb.setCornerRadius(px(20)); pb.setStroke(px(1), LINE);
+        panel.setBackground(pb);
+        panel.setPadding(px(14), px(12), px(14), px(14));
+        col.addView(panel);
+
+        panel.addView(label("Arka plan"));
+        panel.addView(chips(FaceRenderer.STYLES, () -> d.style, v -> {
+            d.style = v;
+            if (v == 4 && d.photo == null) pickPhoto();
+        }));
+        panel.addView(label("Renk"));
+        panel.addView(swatches());
+        panel.addView(label("Saat yazı tipi"));
+        panel.addView(chips(FaceRenderer.FONTS, () -> d.font, v -> d.font = v));
+        panel.addView(label("Saat rengi"));
+        panel.addView(chips(FaceRenderer.FILLS, () -> d.fill, v -> d.fill = v));
+        panel.addView(label("Saat konumu"));
+        panel.addView(chips(FaceRenderer.POSITIONS, () -> d.position, v -> d.position = v));
+        panel.addView(slider("Saat boyutu", 90, 190, d.size, v -> d.size = v));
+        panel.addView(slider("Işık gücü", 10, 100, d.glow, v -> d.glow = v));
+
+        // saat cihazı
+        LinearLayout dev = new LinearLayout(this);
+        dev.setOrientation(LinearLayout.HORIZONTAL);
+        dev.setGravity(Gravity.CENTER_VERTICAL);
+        dev.setPadding(0, px(18), 0, px(8));
+        deviceLabel = text("", 15, INK, false);
+        dev.addView(deviceLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Button pickDev = button("Saati seç", false);
+        pickDev.setOnClickListener(v -> chooseDevice());
+        dev.addView(pickDev);
+        col.addView(dev);
+        updateDeviceLabel();
+
+        send = button("Saate gönder", true);
+        send.setOnClickListener(v -> sendFace());
+        col.addView(send, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(54)));
+
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100); bar.setProgress(0);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(10));
+        bl.topMargin = px(12);
+        col.addView(bar, bl);
+        status = text("Göndermeden önce KIE OS uygulamasını kapat (Ayarlar > Uygulamalar > KIE OS > Durmaya zorla).", 14, MUTE, false);
+        status.setPadding(0, px(8), 0, px(8));
+        col.addView(status);
+
+        TextView sig = text("Design: Ali Kıyak", 13, 0xFF6C6C78, false);
+        sig.setGravity(Gravity.CENTER);
+        sig.setPadding(0, px(16), 0, 0);
+        col.addView(sig);
+
+        setContentView(sv);
+        refresh();
+        tick();
+    }
+
+    void tick() { ui.postDelayed(() -> { refresh(); tick(); }, 30000); }
+
+    void refresh() {
+        for (Runnable r : refreshers) r.run();
+        prefs.edit().putInt("style", d.style).putInt("color", d.color).putInt("font", d.font).putInt("fill", d.fill)
+                .putInt("pos", d.position).putInt("size", d.size).putInt("glow", d.glow).apply();
+        Calendar c = Calendar.getInstance();
+        Bitmap bg = FaceRenderer.background(d);
+        FaceRenderer.Digits dg = FaceRenderer.digits(d);
+        preview.setImageBitmap(FaceRenderer.compose(bg, dg, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)));
+    }
+
+    // ---------------- gönderme ----------------
+    void sendFace() {
+        String addr = prefs.getString("dev", null);
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        if (ad == null || !ad.isEnabled()) { status.setText("Bluetooth kapalı. Önce Bluetooth'u aç."); return; }
+        if (addr == null) { chooseDevice(); return; }
+        BluetoothDevice dev = ad.getRemoteDevice(addr);
+        send.setEnabled(false);
+        bar.setProgress(0);
+        status.setText("Kadran hazırlanıyor…");
+        new Thread(() -> {
+            Calendar c = Calendar.getInstance();
+            byte[] file;
+            try { file = FaceRenderer.buildFile(d, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)); }
+            catch (Exception e) { ui.post(() -> { status.setText("Kadran oluşturulamadı: " + e.getMessage()); send.setEnabled(true); }); return; }
+            new Uploader(this, new Uploader.Listener() {
+                public void log(String s) { ui.post(() -> status.setText(s)); }
+                public void progress(int p) { ui.post(() -> bar.setProgress(p)); }
+                public void done(boolean ok, String m) {
+                    ui.post(() -> {
+                        status.setText(ok ? m + " Saatin ekranına bak; görünmezse kadranlardan seç." : m + "\nKIE OS kapalı mı ve saat yakında mı kontrol et, sonra tekrar dene.");
+                        status.setTextColor(ok ? 0xFF7CE0A6 : 0xFFFF8A80);
+                        send.setEnabled(true);
+                    });
+                }
+            }).upload(dev, file, FACE_ID);
+        }).start();
+    }
+
+    void chooseDevice() {
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        if (ad == null) { status.setText("Bu telefonda Bluetooth yok."); return; }
+        Set<BluetoothDevice> bonded = ad.getBondedDevices();
+        final List<BluetoothDevice> list = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (BluetoothDevice b : bonded) {
+            String n = b.getName() == null ? b.getAddress() : b.getName();
+            if (n.toLowerCase().contains("ks")) { list.add(0, b); names.add(0, n + "  (" + b.getAddress() + ")"); }
+            else { list.add(b); names.add(n + "  (" + b.getAddress() + ")"); }
+        }
+        if (list.isEmpty()) { status.setText("Eşleşmiş cihaz yok. Saati önce telefonla eşle."); return; }
+        new AlertDialog.Builder(this)
+                .setTitle("Saatini seç")
+                .setItems(names.toArray(new String[0]), (dl, i) -> {
+                    prefs.edit().putString("dev", list.get(i).getAddress()).putString("devName", names.get(i)).apply();
+                    updateDeviceLabel();
+                }).show();
+    }
+
+    void updateDeviceLabel() {
+        String n = prefs.getString("devName", null);
+        deviceLabel.setText(n == null ? "Saat seçilmedi" : "Saat: " + n);
+    }
+
+    // ---------------- fotoğraf ----------------
+    void pickPhoto() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        startActivityForResult(Intent.createChooser(i, "Fotoğraf seç"), PICK);
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            Uri u = data.getData();
+            BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
+            try (InputStream in = getContentResolver().openInputStream(u)) { BitmapFactory.decodeStream(in, null, o); }
+            int s = 1; while (o.outWidth / (s * 2) >= 410 && o.outHeight / (s * 2) >= 502) s *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options(); o2.inSampleSize = s;
+            try (InputStream in = getContentResolver().openInputStream(u)) { d.photo = BitmapFactory.decodeStream(in, null, o2); }
+            d.style = 4;
+            refresh();
+        } catch (Exception e) { status.setText("Fotoğraf açılamadı."); }
+    }
+
+    // ---------------- arayüz parçaları ----------------
+    interface Getter { int get(); }
+    interface Setter { void set(int v); }
+
+    View chips(String[] items, Getter g, Setter s) {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        hs.addView(row);
+        List<TextView> views = new ArrayList<>();
+        for (int i = 0; i < items.length; i++) {
+            final int idx = i;
+            TextView t = text(items[i], 15, INK, false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(px(16), 0, px(16), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(44));
+            lp.rightMargin = px(8);
+            row.addView(t, lp);
+            t.setOnClickListener(v -> { s.set(idx); refresh(); });
+            views.add(t);
+        }
+        refreshers.add(() -> {
+            for (int i = 0; i < views.size(); i++) {
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(px(22));
+                boolean on = g.get() == i;
+                int[] a = FaceRenderer.COLORS[d.color];
+                bg.setColor(on ? Color.rgb(a[0] / 3 + 15, a[1] / 3 + 15, a[2] / 3 + 20) : 0xFF1B1B22);
+                bg.setStroke(px(1), on ? Color.rgb(a[0], a[1], a[2]) : LINE);
+                views.get(i).setBackground(bg);
+            }
+        });
+        return hs;
+    }
+
+    View swatches() {
+        LinearLayout row = new LinearLayout(this);
+        List<View> vs = new ArrayList<>();
+        for (int i = 0; i < FaceRenderer.COLORS.length; i++) {
+            final int idx = i;
+            View v = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(40), px(40));
+            lp.rightMargin = px(10);
+            row.addView(v, lp);
+            v.setContentDescription(FaceRenderer.COLOR_NAMES[i]);
+            v.setOnClickListener(x -> { d.color = idx; refresh(); });
+            vs.add(v);
+        }
+        refreshers.add(() -> {
+            for (int i = 0; i < vs.size(); i++) {
+                int[] a = FaceRenderer.COLORS[i];
+                GradientDrawable g = new GradientDrawable();
+                g.setShape(GradientDrawable.OVAL);
+                g.setColor(Color.rgb(a[0], a[1], a[2]));
+                if (d.color == i) g.setStroke(px(3), Color.WHITE);
+                vs.get(i).setBackground(g);
+            }
+        });
+        return row;
+    }
+
+    View slider(String name, int min, int max, int val, Setter s) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(label(name));
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(max - min);
+        sb.setProgress(val - min);
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int p, boolean u) { if (u) { s.set(min + p); refresh(); } }
+            public void onStartTrackingTouch(SeekBar b) {}
+            public void onStopTrackingTouch(SeekBar b) {}
+        });
+        box.addView(sb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)));
+        return box;
+    }
+
+    TextView label(String s) {
+        TextView t = text(s, 14, INK, true);
+        t.setPadding(0, px(14), 0, px(8));
+        return t;
+    }
+
+    TextView text(String s, int sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return t;
+    }
+
+    Button button(String s, boolean primary) {
+        Button b = new Button(this);
+        b.setText(s); b.setAllCaps(false); b.setTextSize(16);
+        b.setTextColor(Color.WHITE);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(27));
+        g.setColor(primary ? 0xFF7A5CFF : 0xFF23232C);
+        b.setBackground(g);
+        b.setPadding(px(18), 0, px(18), 0);
+        return b;
+    }
+
+    int px(float v) { return (int) (v * dp + 0.5f); }
+}
