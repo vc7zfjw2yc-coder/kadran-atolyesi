@@ -21,7 +21,10 @@ public class FaceRenderer {
     public static final String[] COLOR_NAMES = {"Mor", "Mavi", "Turuncu", "Yeşil", "Pembe", "Buz"};
     public static final int[][] COLORS = {
             {139, 107, 255}, {60, 140, 255}, {255, 120, 40}, {40, 220, 150}, {255, 70, 160}, {200, 220, 255}};
-    public static final String[] FONTS = {"Dar kalın", "Kalın", "İnce", "Dijital", "Klasik"};
+    public static final String[] FONTS = {"Dar kalın", "Kalın", "Yarı kalın", "İnce", "Dijital", "Klasik"};
+    static final String[] FONT_FILES = {"Anton-Regular.ttf", "ArchivoBlack-Regular.ttf", "FiraSans-SemiBold.ttf", "FiraSans-ExtraLight.ttf", "AnonymousPro-Bold.ttf", "CrimsonText-Bold.ttf"};
+    static android.content.res.AssetManager assets;
+    public static void init(android.content.res.AssetManager a) { assets = a; }
     public static final String[] FILLS = {"Gümüş", "Beyaz", "Renkli"};
     public static final String[] POSITIONS = {"Üstte", "Ortada", "Altta"};
 
@@ -126,13 +129,11 @@ public class FaceRenderer {
 
     // ---------------- rakamlar ----------------
     static Typeface typeface(int f) {
-        switch (f) {
-            case 0: return Typeface.create("sans-serif-condensed", Typeface.BOLD);
-            case 1: return Typeface.create("sans-serif-black", Typeface.NORMAL);
-            case 2: return Typeface.create("sans-serif-thin", Typeface.NORMAL);
-            case 3: return Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
-            default: return Typeface.create(Typeface.SERIF, Typeface.BOLD);
+        // Telefonun sistem yazı tipinden bağımsız olsun diye yazı tipleri uygulamanın içinde
+        if (assets != null && f >= 0 && f < FONT_FILES.length) {
+            try { return Typeface.createFromAsset(assets, "fonts/" + FONT_FILES[f]); } catch (Exception ignored) {}
         }
+        return Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
     }
 
     public static Digits digits(Design s) {

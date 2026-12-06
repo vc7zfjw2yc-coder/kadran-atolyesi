@@ -56,7 +56,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         dp = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("kadran", MODE_PRIVATE);
-        d.style = prefs.getInt("style", 0); d.color = prefs.getInt("color", 0); d.font = prefs.getInt("font", 0);
+        FaceRenderer.init(getAssets());
+        d.style = prefs.getInt("style", 0); d.color = prefs.getInt("color", 0); d.font = Math.min(prefs.getInt("font", 0), FaceRenderer.FONTS.length - 1);
         d.fill = prefs.getInt("fill", 0); d.position = prefs.getInt("pos", 0); d.size = prefs.getInt("size", 150);
         d.glow = prefs.getInt("glow", 70);
         getWindow().setStatusBarColor(BG);

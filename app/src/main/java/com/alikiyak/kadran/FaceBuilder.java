@@ -62,7 +62,7 @@ public class FaceBuilder {
         int[] lens = new int[img.h];
         for (int y = 0; y < img.h; y++) {
             byte[][] px = new byte[img.w][];
-            for (int x = 0; x < img.w; x++) px[x] = pixel(img.argb[y * img.w + x], img.alpha);
+            for (int x = 0; x < img.w; x++) px[x] = pixel(img.argb[y * img.w + x], img.alpha, x, y);
             ByteArrayOutputStream r = new ByteArrayOutputStream();
             int x = 0;
             while (x < img.w) {
@@ -112,10 +112,15 @@ public class FaceBuilder {
         return true;
     }
 
-    static byte[] pixel(int argb, boolean alpha) {
+    // 4x4 Bayer matrisi: RGB565'e geçerken renk geçişlerinde bant (halka) oluşmasın
+    static final int[] BAYER = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+
+    static byte[] pixel(int argb, boolean alpha, int x, int y) {
         int a = (argb >>> 24) & 0xff, r = (argb >> 16) & 0xff, g = (argb >> 8) & 0xff, b = argb & 0xff;
         if (alpha && a == 0) { r = g = b = 0; }
-        int c = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+        int t = BAYER[((y & 3) << 2) | (x & 3)];
+        int r5 = Math.min(31, (r + t / 2) >> 3), g6 = Math.min(63, (g + t / 4) >> 2), b5 = Math.min(31, (b + t / 2) >> 3);
+        int c = (r5 << 11) | (g6 << 5) | b5;
         if (alpha) return new byte[]{(byte) (c >> 8), (byte) c, (byte) a};
         return new byte[]{(byte) (c >> 8), (byte) c};
     }
