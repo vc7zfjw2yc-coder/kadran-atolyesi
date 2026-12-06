@@ -97,7 +97,7 @@ class WeatherFetcher {
             lat = Double.parseDouble(prefs.getString("lat", "0")); lon = Double.parseDouble(prefs.getString("lon", "0"));
         } else throw new Exception("konum bulunamadı (konumu açıp bir haritada konumunu göster, sonra tekrar dene)");
         String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                "&current=temperature_2m,relative_humidity_2m,weather_code,surface_pressure,wind_speed_10m,visibility,uv_index" +
+                "&current=temperature_2m,relative_humidity_2m,weather_code,pressure_msl,wind_speed_10m,visibility,uv_index" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto", lat, lon);
         JSONObject j = new JSONObject(get(url));
         JSONObject cur = j.getJSONObject("current");
@@ -122,13 +122,13 @@ class WeatherFetcher {
         int code = cur.getInt("weather_code");
         int temp = (int) Math.round(cur.getDouble("temperature_2m"));
         int hum = (int) Math.round(cur.getDouble("relative_humidity_2m"));
-        int press = (int) Math.round(cur.getDouble("surface_pressure"));
+        int press = (int) Math.round(cur.getDouble("pressure_msl"));
         double wind = cur.getDouble("wind_speed_10m");
         int vis = (int) Math.round(cur.optDouble("visibility", 10000));
         int uv = (int) Math.round(cur.optDouble("uv_index", 0));
 
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        o.write(0);
+        // paket doğrudan TLV ile başlar (ilk 00 komut uzunluğunun yüksek baytıydı)
         byte[] cb = city.getBytes(StandardCharsets.UTF_8);
         if (cb.length > 24) { city = city.substring(0, 10); cb = city.getBytes(StandardCharsets.UTF_8); }
         tlv(o, 0x02, cb);
@@ -139,7 +139,7 @@ class WeatherFetcher {
         tlv(o, 0x05, new byte[]{(byte) hum});
         tlv(o, 0x0a, new byte[]{(byte) temp});
         tlv(o, 0x0b, new byte[]{(byte) uv});
-        tlv(o, 0x11, le32(vis));
+        tlv(o, 0x11, le32(Math.max(0, Math.min(vis, 50000))));
         tlv(o, 0x0c, le32(press));
         tlv(o, 0x1f, new byte[]{(byte) beaufort(wind)});
         for (int d = 0; d < Math.min(3, dc.length()); d++) {

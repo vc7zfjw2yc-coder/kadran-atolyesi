@@ -383,6 +383,19 @@ public class MainActivity extends Activity {
                     while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 }
                 byte[] fb = bo.toByteArray();
+                if (name.toLowerCase().endsWith(".hava")) {
+                    BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+                    String addr = prefs.getString("dev", null);
+                    if (ad == null || addr == null) { status.setText("Saati seç."); return; }
+                    final String nm = name;
+                    status.setText("Test hava: " + nm);
+                    new Uploader(this, new Uploader.Listener() {
+                        public void log(String s) {}
+                        public void progress(int p) {}
+                        public void done(boolean ok, String m) { ui.post(() -> status.setText("Test hava: " + nm + "\n" + m)); }
+                    }).upload(ad.getRemoteDevice(addr), null, 0, fb, null);
+                    return;
+                }
                 int id = FaceBuilder.crc16(fb);
                 sendBytes(fb, id, "Test: " + name + " (kimlik " + id + ")");
             } catch (Exception e) { status.setText("Dosya okunamadı: " + e.getMessage()); }
