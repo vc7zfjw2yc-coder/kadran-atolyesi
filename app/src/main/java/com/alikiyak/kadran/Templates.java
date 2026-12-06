@@ -71,7 +71,10 @@ class Templates {
 
     /** Gün adı + gün + ay; align: 0 sol (x başlangıç), 1 orta (x merkez) */
     static int date(FaceRenderer.Layout L, FaceRenderer.Design s, int font, int x, int y, int size, int align) {
-        int acc = FaceRenderer.accent(s, 255);
+        return date(L, s, font, x, y, size, align, FaceRenderer.accent(s, 255));
+    }
+
+    static int date(FaceRenderer.Layout L, FaceRenderer.Design s, int font, int x, int y, int size, int align, int acc) {
         Paint sp = FaceRenderer.textPaint(font);
         int[] w1 = new int[2], w2 = new int[2], w3 = new int[2];
         Bitmap[] days = FaceRenderer.wordSet(sp, FaceRenderer.DAYS, size, acc, w1);

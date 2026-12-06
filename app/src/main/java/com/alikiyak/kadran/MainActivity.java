@@ -420,7 +420,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             byte[] file;
             byte[] weather = null;
-            if (d.template == 9 && haveLocationQuiet()) {
+            if (d.template >= 9 && haveLocationQuiet()) {
                 try { weather = WeatherFetcher.fetch(this).payload; } catch (Exception ignored) {}
             }
             try { file = FaceRenderer.buildFile(d); }
