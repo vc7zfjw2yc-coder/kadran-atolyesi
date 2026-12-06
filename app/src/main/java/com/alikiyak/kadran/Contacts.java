@@ -16,13 +16,13 @@ import java.util.List;
 final class Contacts {
     static final int MAX = 50;
 
-    /** [00 00 01 toplam] + her kişi [01 01 sıra][02 uz ad][03 uz numara]; büyük listeler birden çok pakete bölünür */
+    /** [00 01 toplam] + her kişi [01 01 sıra][02 uz ad][03 uz numara]; büyük listeler birden çok pakete bölünür */
     static byte[][] packets(List<String[]> list) {
         int n = Math.min(list.size(), MAX);
-        byte[] head = {0, 0, 1, (byte) n};
+        byte[] head = {0, 1, (byte) n};
         List<byte[]> out = new ArrayList<>();
         ByteArrayOutputStream cur = new ByteArrayOutputStream();
-        cur.write(head, 0, 4);
+        cur.write(head, 0, head.length);
         for (int i = 0; i < n; i++) {
             String name = list.get(i)[0];
             if (name.codePointCount(0, name.length()) > 20) name = name.substring(0, name.offsetByCodePoints(0, 20));
@@ -32,7 +32,7 @@ final class Contacts {
             e.write(1); e.write(1); e.write(i + 1);
             e.write(2); e.write(nb.length); e.write(nb, 0, nb.length);
             e.write(3); e.write(tb.length); e.write(tb, 0, tb.length);
-            if (cur.size() + e.size() > 230 && cur.size() > 4) { out.add(cur.toByteArray()); cur = new ByteArrayOutputStream(); cur.write(head, 0, 4); }
+            if (cur.size() + e.size() > 230 && cur.size() > head.length) { out.add(cur.toByteArray()); cur = new ByteArrayOutputStream(); cur.write(head, 0, head.length); }
             byte[] eb = e.toByteArray(); cur.write(eb, 0, eb.length);
         }
         out.add(cur.toByteArray());
