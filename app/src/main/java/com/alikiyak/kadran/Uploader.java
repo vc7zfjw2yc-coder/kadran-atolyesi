@@ -110,10 +110,15 @@ public class Uploader {
             waitCmd(0x01, 8);
         }
         if (contacts != null) {
+            // KIE OS "eşleştir" adımı: saatin Bluetooth arama özelliğini açar; kapalıyken saat rehberi reddediyor
+            cmd(cw, 0x91, 0x71, new byte[]{1, 1});
+            try { waitCmd(0x01, 4); } catch (Exception ignored) {}
+            Thread.sleep(500);
             for (int i = 0; i < contacts.length; i++) {
                 L.log("Rehber gönderiliyor… (" + (i + 1) + "/" + contacts.length + ")");
                 cmd(cw, 0x06, 0x71, contacts[i]);
-                waitCmd(0x01, 8);
+                byte[] r = waitCmd(0x01, 8);
+                if (r != null && r.length >= 2 && r[1] != 0) throw new Exception("saat rehberi kabul etmedi (" + hex(r) + "). Telefonun Bluetooth ayarlarından \"Ks Pro\"yu eşleştirip tekrar dene.");
             }
         }
     }
