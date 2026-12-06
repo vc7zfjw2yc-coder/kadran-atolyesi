@@ -51,6 +51,9 @@ public class MainActivity extends Activity {
     SharedPreferences prefs;
     final List<Runnable> refreshers = new ArrayList<>();
     float dp;
+    List<String[]> kisiler;
+    LinearLayout kisiBox;
+    static final int REQ_CONTACTS = 5;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -204,6 +207,29 @@ public class MainActivity extends Activity {
         wl2.topMargin = px(6);
         col.addView(wx, wl2);
 
+        // ---- Rehber ----
+        TextView rh = text("Rehber", 15, INK, true);
+        rh.setPadding(0, px(18), 0, px(2));
+        col.addView(rh);
+        col.addView(text("Saatten arama yaparken görünecek kişiler (en fazla " + Contacts.MAX + ").", 13, MUTE, false));
+        kisiler = Contacts.load(prefs);
+        kisiBox = new LinearLayout(this);
+        kisiBox.setOrientation(LinearLayout.VERTICAL);
+        col.addView(kisiBox);
+        drawContacts();
+        LinearLayout kr = new LinearLayout(this);
+        Button addK = button("Kişi ekle", false);
+        addK.setOnClickListener(v -> pickContacts());
+        Button sendK = button("Rehberi saate gönder", true);
+        sendK.setOnClickListener(v -> sendContacts());
+        LinearLayout.LayoutParams k1 = new LinearLayout.LayoutParams(0, px(48), 1);
+        LinearLayout.LayoutParams k2 = new LinearLayout.LayoutParams(0, px(48), 1);
+        k2.leftMargin = px(8);
+        kr.addView(addK, k1); kr.addView(sendK, k2);
+        LinearLayout.LayoutParams krl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        krl.topMargin = px(6);
+        col.addView(kr, krl);
+
         Button test = button("Test dosyası gönder", false);
         test.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_GET_CONTENT);
@@ -232,6 +258,86 @@ public class MainActivity extends Activity {
                 .putInt("pos", d.position).putInt("template", d.template).putInt("size", d.size).putInt("glow", d.glow)
                 .putBoolean("date", d.date).putBoolean("steps", d.steps).putBoolean("heart", d.heart).putBoolean("battery", d.battery).apply();
         preview.setImageBitmap(FaceRenderer.compose(FaceRenderer.layout(d)));
+    }
+
+    // ---------------- rehber ----------------
+    void drawContacts() {
+        kisiBox.removeAllViews();
+        for (String[] k : new ArrayList<>(kisiler)) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, px(6), 0, px(6));
+            LinearLayout t = new LinearLayout(this);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.addView(text(k[0], 15, INK, false));
+            t.addView(text(k[1], 12, MUTE, false));
+            row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            TextView x = text("✕", 18, MUTE, false);
+            x.setPadding(px(14), px(6), px(6), px(6));
+            x.setOnClickListener(v -> { kisiler.remove(k); Contacts.save(prefs, kisiler); drawContacts(); });
+            row.addView(x);
+            kisiBox.addView(row);
+        }
+    }
+
+    void pickContacts() {
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS}, REQ_CONTACTS);
+            return;
+        }
+        List<String[]> all = Contacts.phoneContacts(this);
+        if (all.isEmpty()) { status.setText("Telefon rehberinde numaralı kişi bulunamadı."); return; }
+        String[] names = new String[all.size()];
+        boolean[] sel = new boolean[all.size()];
+        for (int i = 0; i < all.size(); i++) {
+            names[i] = all.get(i)[0] + "\n" + all.get(i)[1];
+            sel[i] = Contacts.contains(kisiler, all.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Saate gidecek kişiler")
+                .setMultiChoiceItems(names, sel, (dlg, i, on) -> sel[i] = on)
+                .setPositiveButton("Tamam", (dlg, w) -> {
+                    List<String[]> nl = new ArrayList<>();
+                    for (int i = 0; i < all.size(); i++) if (sel[i]) nl.add(all.get(i));
+                    // rehberde artık olmayan ama listede kalan kişileri koru
+                    for (String[] k : kisiler) if (!Contacts.contains(all, k)) nl.add(k);
+                    if (nl.size() > Contacts.MAX) {
+                        status.setText("Saate en fazla " + Contacts.MAX + " kişi gönderilebilir; ilk " + Contacts.MAX + " kişi alındı.");
+                        nl = new ArrayList<>(nl.subList(0, Contacts.MAX));
+                    }
+                    kisiler = nl;
+                    Contacts.save(prefs, kisiler);
+                    drawContacts();
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == REQ_CONTACTS) {
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) pickContacts();
+            else status.setText("Rehbere erişim izni verilmedi.");
+        }
+    }
+
+    void sendContacts() {
+        String addr = prefs.getString("dev", null);
+        BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+        if (ad == null || !ad.isEnabled() || addr == null) { status.setText("Bluetooth'u aç ve saati seç."); return; }
+        if (kisiler.isEmpty()) { status.setText("Önce kişi ekle."); return; }
+        status.setTextColor(MUTE);
+        status.setText("Rehber gönderiliyor…");
+        int n = kisiler.size();
+        Uploader u = new Uploader(this, new Uploader.Listener() {
+            public void log(String s) { ui.post(() -> status.setText(s)); }
+            public void progress(int p) {}
+            public void done(boolean ok, String m) { ui.post(() -> { status.setText(ok ? n + " kişi saate gönderildi." : m); status.setTextColor(ok ? 0xFF7CE0A6 : 0xFFFF8A80); }); }
+        });
+        u.contacts = Contacts.packets(kisiler);
+        u.upload(ad.getRemoteDevice(addr), null, 0, null, null);
     }
 
     // ---------------- gönderme ----------------

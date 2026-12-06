@@ -39,6 +39,8 @@ public class Uploader {
     private volatile boolean connected;
     private int mtu = 23;
     public static int lastSize;
+    /** İsteğe bağlı: saate gönderilecek rehber paketleri (komut 0x06) */
+    byte[][] contacts;
 
     public Uploader(Context c, Listener l) { ctx = c; L = l; }
 
@@ -59,7 +61,7 @@ public class Uploader {
         {
             try {
                 run(dev, file, faceId, weather, notif);
-                L.done(true, file != null ? (weather != null ? "Kadran ve hava durumu saate gönderildi." : "Kadran saate gönderildi.")
+                L.done(true, contacts != null ? "Rehber saate gönderildi." : file != null ? (weather != null ? "Kadran ve hava durumu saate gönderildi." : "Kadran saate gönderildi.")
                         : weather != null ? "Hava durumu saate gönderildi." : notif != null ? "Bildirim iletildi." : "Saat ayarlandı.");
             } catch (Exception e) {
                 L.done(false, "Hata: " + e.getMessage());
@@ -106,6 +108,13 @@ public class Uploader {
             waitCmd(0x01, 8);
             cmd(cw, 0x78, 0x71, weather);
             waitCmd(0x01, 8);
+        }
+        if (contacts != null) {
+            for (int i = 0; i < contacts.length; i++) {
+                L.log("Rehber gönderiliyor… (" + (i + 1) + "/" + contacts.length + ")");
+                cmd(cw, 0x06, 0x71, contacts[i]);
+                waitCmd(0x01, 8);
+            }
         }
     }
 
