@@ -34,6 +34,7 @@ public class FaceRenderer {
             "FiraSans-ExtraLight.ttf", "AnonymousPro-Bold.ttf", "CrimsonText-Bold.ttf"};
     public static final String[] FILLS = {"Gümüş", "Beyaz", "Renkli", "İki ton"};
     public static final String[] POSITIONS = {"Üstte", "Ortada", "Altta"};
+    public static final String[] TEMPLATES = {"Klasik", "Modüler", "Dev rakam", "Halka", "Minimal"};
 
     static final String[] DAYS = {"PZT", "SAL", "ÇAR", "PER", "CUM", "CMT", "PAZ"};
     static final String[] MONTHS = {"OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"};
@@ -42,7 +43,7 @@ public class FaceRenderer {
     public static void init(android.content.res.AssetManager a) { assets = a; }
 
     public static class Design {
-        public int style = 0, color = 0, font = 0, fill = 0, position = 0;
+        public int style = 0, color = 0, font = 0, fill = 0, position = 0, template = 0;
         public int size = 150;   // rakam yüksekliği (px)
         public int glow = 70;    // ışık gücü 0..100
         public boolean date = true, steps = true, heart = true, battery = true;
@@ -257,6 +258,13 @@ public class FaceRenderer {
             h.cubicTo(s * -0.15f, s * 0.45f, s * 0.18f, s * -0.1f, s * 0.5f, s * 0.28f);
             h.cubicTo(s * 0.82f, s * -0.1f, s * 1.15f, s * 0.45f, s * 0.5f, s * 0.92f);
             c.drawPath(h, p);
+        } else if (which == 3) { // kalori: alev
+            Path f = new Path();
+            f.moveTo(s * 0.5f, s * 0.04f);
+            f.cubicTo(s * 0.95f, s * 0.42f, s * 0.86f, s * 0.96f, s * 0.5f, s * 0.96f);
+            f.cubicTo(s * 0.14f, s * 0.96f, s * 0.05f, s * 0.55f, s * 0.36f, s * 0.30f);
+            f.cubicTo(s * 0.38f, s * 0.48f, s * 0.46f, s * 0.52f, s * 0.5f, s * 0.04f);
+            c.drawPath(f, p);
         } else { // pil
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(s * 0.09f);
@@ -281,6 +289,13 @@ public class FaceRenderer {
 
     // ---------------- yerleşim ----------------
     public static Layout layout(Design s) {
+        switch (s.template) {
+            case 1: return Templates.modular(s);
+            case 2: return Templates.giant(s);
+            case 3: return Templates.rings(s);
+            case 4: return Templates.minimal(s);
+            default: break;
+        }
         Layout L = new Layout();
         L.bg = background(s);
         int[] a = COLORS[s.color];

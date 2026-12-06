@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
         d.fill = prefs.getInt("fill", 0); d.position = prefs.getInt("pos", 0); d.size = prefs.getInt("size", 150);
         d.glow = prefs.getInt("glow", 70);
         if (d.style >= FaceRenderer.STYLES.length) d.style = 0;
+        d.template = Math.min(prefs.getInt("template", 0), FaceRenderer.TEMPLATES.length - 1);
         d.date = prefs.getBoolean("date", true); d.steps = prefs.getBoolean("steps", true);
         d.heart = prefs.getBoolean("heart", true); d.battery = prefs.getBoolean("battery", true);
         getWindow().setStatusBarColor(BG);
@@ -104,6 +105,8 @@ public class MainActivity extends Activity {
         panel.setPadding(px(14), px(12), px(14), px(14));
         col.addView(panel);
 
+        panel.addView(label("Şablon"));
+        panel.addView(chips(FaceRenderer.TEMPLATES, () -> d.template, v -> d.template = v));
         panel.addView(label("Arka plan"));
         panel.addView(chips(FaceRenderer.STYLES, () -> d.style, v -> {
             d.style = v;
@@ -176,7 +179,7 @@ public class MainActivity extends Activity {
     void refresh() {
         for (Runnable r : refreshers) r.run();
         prefs.edit().putInt("style", d.style).putInt("color", d.color).putInt("font", d.font).putInt("fill", d.fill)
-                .putInt("pos", d.position).putInt("size", d.size).putInt("glow", d.glow)
+                .putInt("pos", d.position).putInt("template", d.template).putInt("size", d.size).putInt("glow", d.glow)
                 .putBoolean("date", d.date).putBoolean("steps", d.steps).putBoolean("heart", d.heart).putBoolean("battery", d.battery).apply();
         preview.setImageBitmap(FaceRenderer.compose(FaceRenderer.layout(d)));
     }
