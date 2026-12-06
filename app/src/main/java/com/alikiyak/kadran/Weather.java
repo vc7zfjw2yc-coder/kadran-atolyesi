@@ -187,39 +187,52 @@ class Weather {
             "Yağmurlu", "Karlı", "Sağanak", "Karla karışık", "Güneşli", "Gök gürültülü",
             "Şiddetli fırtına", "Tozlu", "Kasırga", "Rüzgarlı"};
 
-    /** Kart renkleri, "Renk" seçimine göre (Mor: alacakaranlık, Mavi: gündüz, Turuncu: gün batımı, Buz: gece …) */
-    static final int[][][] SKY = {
-            {{58, 30, 140}, {118, 80, 225}, {185, 150, 255}}, {{26, 84, 204}, {69, 148, 242}, {140, 204, 255}},
-            {{120, 40, 90}, {230, 90, 60}, {255, 175, 90}}, {{10, 90, 80}, {30, 160, 130}, {120, 220, 190}},
-            {{110, 30, 90}, {220, 70, 150}, {255, 150, 200}}, {{12, 22, 60}, {30, 55, 120}, {70, 100, 170}},
-            {{110, 15, 25}, {200, 40, 50}, {250, 110, 100}}, {{120, 80, 20}, {210, 150, 50}, {250, 210, 120}}};
+    /** Canlı kart renkleri: havaya göre (güneşli, parçalı, gece, bulutlu, yağmur, kar, fırtına, rüzgâr) */
+    static final int[][][] WX_PAL = {
+            {{20, 110, 230}, {60, 160, 250}, {130, 210, 255}}, {{40, 100, 200}, {80, 140, 225}, {150, 195, 240}},
+            {{8, 14, 45}, {20, 35, 90}, {45, 70, 140}}, {{55, 70, 95}, {90, 108, 135}, {140, 155, 180}},
+            {{30, 45, 75}, {50, 75, 115}, {85, 115, 155}}, {{70, 95, 135}, {110, 140, 180}, {165, 190, 220}},
+            {{30, 20, 55}, {65, 45, 95}, {110, 85, 140}}, {{20, 90, 100}, {40, 140, 145}, {110, 195, 190}}};
+    /** saatin 24 simgesinin hangi renk grubuna düştüğü */
+    static final int[] WX_GROUP = {5, 2, 3, 4, 3, 5, 5, 0, 6, 4, 1, 1, 2, 6, 4, 5, 4, 5, 0, 6, 6, 3, 6, 7};
 
-    static int[] skyPalette(int color) {
-        int[][] p = SKY[Math.max(0, Math.min(color, SKY.length - 1))];
-        return new int[]{Color.rgb(p[0][0], p[0][1], p[0][2]), Color.rgb(p[1][0], p[1][1], p[1][2]), Color.rgb(p[2][0], p[2][1], p[2][2])};
+    static Bitmap cardImage(int g, int w, int h) {
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        RectF r = new RectF(0, 0, w, h);
+        int[][] p = WX_PAL[g];
+        Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        gp.setShader(new android.graphics.LinearGradient(0, 0, 0, h,
+                new int[]{Color.rgb(p[0][0], p[0][1], p[0][2]), Color.rgb(p[1][0], p[1][1], p[1][2]), Color.rgb(p[2][0], p[2][1], p[2][2])},
+                new float[]{0, 0.6f, 1}, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, 30, 30, gp);
+        Path clip = new Path();
+        clip.addRoundRect(r, 30, 30, Path.Direction.CW);
+        c.save();
+        c.clipPath(clip);
+        if (g == 2) {
+            int[][] stars = {{300, 40}, {340, 90}, {250, 70}, {200, 30}, {360, 150}};
+            for (int[] st : stars) c.drawCircle(st[0], st[1], 2, fill(Color.argb(180, 255, 255, 255)));
+        } else if (g != 0) {
+            cloud(c, w - 70, h - 22, 170, Color.argb(31, 255, 255, 255));
+            cloud(c, 120, h + 6, 220, Color.argb(31, 255, 255, 255));
+        }
+        c.restore();
+        return b;
     }
 
     /** "Gökyüzü" kadranı: üstte gökyüzü kartı (canlı simge, sıcaklık, durum yazısı, tarih), altta büyük saat ve bilgiler */
     static FaceRenderer.Layout sky(FaceRenderer.Design s) {
         FaceRenderer.Layout L = new FaceRenderer.Layout();
         L.bg = FaceRenderer.background(s);
-        Canvas c = new Canvas(L.bg);
         RectF card = new RectF(14, 14, W - 14, 224);
-        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        g.setShader(new android.graphics.LinearGradient(0, card.top, 0, card.bottom,
-                skyPalette(s.color), new float[]{0, 0.6f, 1},
-                android.graphics.Shader.TileMode.CLAMP));
-        c.drawRoundRect(card, 30, 30, g);
-        c.save();
-        Path clip = new Path();
-        clip.addRoundRect(card, 30, 30, Path.Direction.CW);
-        c.clipPath(clip);
-        cloud(c, card.right - 70, card.bottom - 22, 170, Color.argb(33, 255, 255, 255));
-        cloud(c, card.left + 120, card.bottom + 6, 220, Color.argb(33, 255, 255, 255));
-        cloud(c, card.right - 40, card.top + 30, 110, Color.argb(20, 255, 255, 255));
-        c.restore();
-
         int sf = Templates.smallFont(s);
+        // canlı kart: rengi havaya göre değişir (simgeyle aynı veri)
+        Bitmap[] cardSet = new Bitmap[8];
+        for (int g = 0; g < 8; g++) cardSet[g] = cardImage(g, (int) (card.right - card.left), (int) (card.bottom - card.top));
+        Bitmap[] cards = new Bitmap[24];
+        for (int i = 0; i < 24; i++) cards[i] = cardSet[WX_GROUP[i]];
+        FaceRenderer.add(L, 5, cards, (int) card.left, (int) card.top, TYPE_ICON, 0, 0, 0, 11, false);
         Bitmap[] icons = new Bitmap[24];
         for (int i = 0; i < 24; i++) icons[i] = icon(i, 124);
         FaceRenderer.add(L, 5, icons, 30, 34, TYPE_ICON, 0, 0, 0, 11, false);
