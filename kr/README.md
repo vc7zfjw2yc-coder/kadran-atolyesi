@@ -1,6 +1,6 @@
-# Kadran Atölyesi Kr
+# Kadran Atölyesi (KS Pro + Kr)
 
-Yuvarlak Kieslect Kr için ayrı Android uygulaması. KS Pro uygulamasına (`app`) dokunmaz.
+Tek uygulama, iki saat. `Home.java` açılışta saati seçtirir. KS Pro bölümünün kodu `app` modülünden değiştirilmeden alınır.
 Saatin komutları ve kadran dosyası: kadran-atolyesi-ios deposunda `docs/KR.md`.
 
 - `Dial.java` kadran dosyası, `Faces.java` iki kadran, `Icons.java` hava simgeleri

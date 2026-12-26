@@ -1,10 +1,10 @@
-name: Kr APK
+name: Kadran Atolyesi APK (KS Pro + Kr)
 
 # Kr uygulamasını dener, derler; APK'yı ve kadran resimlerini kr-apk dalına koyar
 on:
   push:
     branches: [main]
-    paths: ['kr/**', '.github/workflows/kr.yml']
+    paths: ['kr/**', 'app/src/**', '.github/workflows/kr.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,10 +22,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-4.13-sdk34
       - name: Dene ve derle
         run: |
           set -o pipefail
-          gradle :kr:testDebugUnitTest :kr:assembleDebug -Pandroid.useAndroidX=true --no-daemon --stacktrace 2>&1 | tee build.log
+          for i in 1 2 3; do gradle :kr:testDebugUnitTest :kr:assembleDebug -Pandroid.useAndroidX=true --no-daemon --stacktrace 2>&1 | tee build.log && break; grep -rq "response code: 429" kr/build/test-results || exit 1; [ $i = 3 ] && exit 1; sleep 45; done
       - name: Sonucu dala koy
         if: always()
         run: |
@@ -33,7 +37,7 @@ jobs:
           tail -150 $GITHUB_WORKSPACE/build.log > build.log
           cp $GITHUB_WORKSPACE/kr/build/kr-out/* . || true
           cp $GITHUB_WORKSPACE/kr/build/test-results/testDebugUnitTest/*.xml . || true
-          cp $GITHUB_WORKSPACE/kr/build/outputs/apk/debug/kr-debug.apk Kadran-Atolyesi-Kr.apk || true
+          cp $GITHUB_WORKSPACE/kr/build/outputs/apk/debug/kr-debug.apk Kadran-Atolyesi.apk || true
           git init -q && git checkout -q -b kr-apk && git add -A
           git -c user.name=ci -c user.email=ci@x commit -qm "$GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" kr-apk

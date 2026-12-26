@@ -72,9 +72,15 @@ public class KrTest {
         assertEquals(Faces.look(Faces.ORANGE, s, noon), Faces.look(Faces.ORANGE, s, night));
     }
 
-    @Test public void screen() throws Exception {
-        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
-        Thread.sleep(3000);
+    @Test public void screens() throws Exception {
+        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", "android.permission.ACCESS_COARSE_LOCATION");
+        shot(Home.class, "acilis.png");
+        shot(MainActivity.class, "ekran.png");
+        shot(com.alikiyak.kadran.MainActivity.class, "kspro.png");
+    }
+    private static void shot(Class<? extends android.app.Activity> k, String name) throws Exception {
+        android.app.Activity a = Robolectric.buildActivity(k).setup().get();
+        Thread.sleep(2500);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         android.view.ViewGroup sv = (android.view.ViewGroup) ((android.view.ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
         View col = sv.getChildAt(0);
@@ -82,6 +88,6 @@ public class KrTest {
         col.layout(0, 0, 768, col.getMeasuredHeight());
         Bitmap b = Bitmap.createBitmap(768, col.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b); c.drawColor(0xFF07070A); col.draw(c);
-        png(b, "ekran.png");
+        png(b, name);
     }
 }
