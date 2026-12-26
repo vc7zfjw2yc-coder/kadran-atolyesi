@@ -89,8 +89,39 @@ final class Link extends BluetoothGattCallback {
         }
     }
 
-    private void open(BluetoothDevice dev) throws Exception {
-        L.status("Kr'ye bağlanılıyor…");
+    /**
+     * Başka bir saati tanır: yalnız sürüm (A1), pil (A2) ve kadran ekranı bilgisi (26 01) sorulur.
+     * Kadran, ayar, hava gönderilmez.
+     */
+    String probe(BluetoothDevice dev) throws Exception {
+        try {
+            join(dev);
+            for (BluetoothGattService s : gatt.getServices()) {
+                StringBuilder b = new StringBuilder("servis " + s.getUuid().toString().substring(4, 8).toUpperCase(Locale.ROOT) + ":");
+                for (BluetoothGattCharacteristic c : s.getCharacteristics()) b.append(' ').append(c.getUuid().toString().substring(4, 8).toUpperCase(Locale.ROOT)).append('/').append(Integer.toHexString(c.getProperties()));
+                L.log(b.toString());
+            }
+            BluetoothGattService a = gatt.getService(u("55ff")), b = gatt.getService(u("56ff"));
+            if (a == null || a.getCharacteristic(u("33f1")) == null || a.getCharacteristic(u("33f2")) == null) return "Bu saat Kr'nin sisteminden değil (55FF yok).";
+            cmd = a.getCharacteristic(u("33f1")); listen(a.getCharacteristic(u("33f2")));
+            if (b != null && b.getCharacteristic(u("34f2")) != null) listen(b.getCharacteristic(u("34f2")));
+            Thread.sleep(300);
+            String ver = "?", pil = "?";
+            try { byte[] r = ask("sürüm", 5, 1, null, 0xA1); ver = new String(r, 1, r.length - 1, java.nio.charset.StandardCharsets.US_ASCII).trim(); } catch (Fail e) { if (lost) throw e; L.log(e.getMessage()); }
+            try { byte[] r = ask("pil", 5, 1, null, 0xA2); if (r.length > 1) pil = "%" + (r[1] & 255); } catch (Fail e) { if (lost) throw e; L.log(e.getMessage()); }
+            String head = "Sürüm: " + ver + "\nPil: " + pil + "\nKadran kanalı (56FF): " + (b != null ? "var" : "yok");
+            try {
+                byte[] i = ask("ekran bilgisi", 5, 2, null, 0x26, 1);
+                if (i.length < 16) return head + "\nEkran bilgisi eksik geldi.";
+                return head + "\nEkran: " + be(i, 6, 2) + " × " + be(i, 8, 2) + "\nEn büyük kadran: " + be(i, 11, 4) / 1024 + " KB\nKadran türü: " + i[15] + (i[15] == 2 ? " (Kr ile aynı)" : " (Kr'de 2)");
+            } catch (Fail e) { if (lost) throw e; return head + "\nEkran bilgisi vermedi."; }
+        } finally {
+            if (gatt != null) { try { gatt.disconnect(); Thread.sleep(300); } catch (Exception ignored) {} gatt.close(); }
+        }
+    }
+
+    private void join(BluetoothDevice dev) throws Exception {
+        L.status("Saate bağlanılıyor…");
         for (int n = 1; ; n++) {
             up = lost = false; events.clear();
             gatt = dev.connectGatt(ctx, false, this, BluetoothDevice.TRANSPORT_LE);
@@ -98,13 +129,17 @@ final class Link extends BluetoothGattCallback {
             if (gatt != null) gatt.close();
             gatt = null;
             // Android ilk denemede sık sık 133 hatası verir
-            if (n == 3) throw new Fail("Kr'ye bağlanılamadı. Saatin ekranını aç; iPhone'a bağlıysa iPhone'un Bluetooth'unu kapat.");
+            if (n == 3) throw new Fail("Saate bağlanılamadı. Saatin ekranını aç; iPhone'a bağlıysa iPhone'un Bluetooth'unu kapat.");
             L.log("bağlanamadı, yeniden deneniyor"); Thread.sleep(800);
         }
         Thread.sleep(300);
         if (gatt.requestMtu(247)) until("mtu", 5);
         L.log("mtu " + mtu);
-        if (!gatt.discoverServices() || until("servis", 15) != 0) throw new Fail("Kr'nin servisleri okunamadı. Yeniden dene.");
+        if (!gatt.discoverServices() || until("servis", 15) != 0) throw new Fail("Saatin servisleri okunamadı. Yeniden dene.");
+    }
+
+    private void open(BluetoothDevice dev) throws Exception {
+        join(dev);
         BluetoothGattService a = gatt.getService(u("55ff")), b = gatt.getService(u("56ff"));
         if (a == null || b == null) throw new Fail("Bu saatte Kr'nin kadran servisi yok.");
         cmd = a.getCharacteristic(u("33f1")); data = b.getCharacteristic(u("34f1"));

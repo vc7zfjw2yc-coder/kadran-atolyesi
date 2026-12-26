@@ -126,6 +126,7 @@ public class KrTest {
     @Test public void screens() throws Exception {
         org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", "android.permission.ACCESS_COARSE_LOCATION");
         shot(Home.class, "acilis.png");
+        shot(Probe.class, "tani.png");
         shot(MainActivity.class, "ekran.png");
         editor();
         shot(com.alikiyak.kadran.MainActivity.class, "kspro.png");

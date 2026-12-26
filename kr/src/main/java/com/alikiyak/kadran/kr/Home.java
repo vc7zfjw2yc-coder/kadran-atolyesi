@@ -42,6 +42,9 @@ public class Home extends Activity {
         ks = new ImageView(this); kr = new ImageView(this);
         col.addView(card(ks, false, "KS Pro", "Dikdörtgen saat: 12 şablon, renk, fotoğraf, rehber, bildirim", com.alikiyak.kadran.MainActivity.class));
         col.addView(card(kr, true, "Kr", "Yuvarlak saat: Turuncu saniye, Hava ve kendi tasarımın", MainActivity.class));
+        TextView other = text("Başka saat tanı (QCY gibi)", 16, INK, true); other.setGravity(Gravity.CENTER); other.setPadding(px(16), px(16), px(16), px(16));
+        GradientDrawable og = new GradientDrawable(); og.setColor(0xFF22222B); og.setCornerRadius(px(18)); other.setBackground(og);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2); ol.topMargin = px(18); other.setOnClickListener(v -> open(Probe.class)); col.addView(other, ol);
         note = text("", 15, 0xFFFFC04D, false); note.setPadding(0, px(14), 0, 0); col.addView(note);
         TextView by = text("Design: Ali Kıyak", 13, MUTE, false); by.setGravity(Gravity.CENTER); by.setPadding(0, px(26), 0, 0); col.addView(by);
         setContentView(sv);
