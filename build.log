@@ -1,0 +1,61 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :kr:preBuild UP-TO-DATE
+> Task :kr:preDebugBuild UP-TO-DATE
+> Task :kr:checkDebugAarMetadata
+> Task :kr:generateDebugResValues
+> Task :kr:javaPreCompileDebug
+> Task :kr:mapDebugSourceSetPaths
+> Task :kr:generateDebugResources
+> Task :kr:packageDebugResources
+> Task :kr:mergeDebugResources
+> Task :kr:createDebugCompatibleScreenManifests
+> Task :kr:extractDeepLinksDebug
+> Task :kr:parseDebugLocalResources
+> Task :kr:processDebugMainManifest
+> Task :kr:processDebugManifest
+> Task :kr:preDebugUnitTestBuild UP-TO-DATE
+> Task :kr:javaPreCompileDebugUnitTest
+> Task :kr:mergeDebugShaders
+> Task :kr:compileDebugShaders NO-SOURCE
+> Task :kr:generateDebugAssets UP-TO-DATE
+> Task :kr:mergeDebugAssets
+> Task :kr:processDebugManifestForPackage
+> Task :kr:processDebugJavaRes NO-SOURCE
+> Task :kr:processDebugUnitTestJavaRes NO-SOURCE
+> Task :kr:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :kr:desugarDebugFileDependencies
+> Task :kr:checkDebugDuplicateClasses
+> Task :kr:compressDebugAssets
+> Task :kr:mergeDebugStartupProfile
+> Task :kr:mergeExtDexDebug
+> Task :kr:mergeLibDexDebug
+> Task :kr:mergeDebugJniLibFolders
+> Task :kr:mergeDebugNativeLibs NO-SOURCE
+> Task :kr:stripDebugDebugSymbols NO-SOURCE
+> Task :kr:mergeDebugJavaResource
+> Task :kr:validateSigningDebug
+> Task :kr:writeDebugAppMetadata
+> Task :kr:processDebugResources
+> Task :kr:writeDebugSigningConfigVersions
+
+> Task :kr:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :kr:bundleDebugClassesToRuntimeJar
+> Task :kr:bundleDebugClassesToCompileJar
+> Task :kr:packageDebugUnitTestForUnitTest
+> Task :kr:compileDebugUnitTestJavaWithJavac
+> Task :kr:generateDebugUnitTestConfig
+> Task :kr:dexBuilderDebug
+> Task :kr:testDebugUnitTest
+> Task :kr:mergeDebugGlobalSynthetics
+> Task :kr:mergeProjectDexDebug
+> Task :kr:packageDebug
+> Task :kr:createDebugApkListingFileRedirect
+> Task :kr:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798288995538.json
+
+BUILD SUCCESSFUL in 1m 1s
+40 actionable tasks: 40 executed
