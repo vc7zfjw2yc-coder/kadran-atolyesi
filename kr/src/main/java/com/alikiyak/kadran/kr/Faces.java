@@ -108,8 +108,9 @@ final class Faces {
         }
         return o;
     }
-    private void number(int type, Bitmap[] set, int x, int base, int cap, int max, String v, boolean centered) {
-        int w = set[0].getWidth(), n = v.length(), x0 = centered ? x + (max - n) * w / 2 : x;
+    /** align: saatin rakamları dayadığı yan; -1 sol, 0 orta, 1 sağ (derece, saatte görüldü) */
+    private void number(int type, Bitmap[] set, int x, int base, int cap, int max, String v, int align) {
+        int w = set[0].getWidth(), n = v.length(), x0 = x + (max - n) * w * (align + 1) / 2;
         int[] shown = new int[2 * n];
         for (int i = 0; i < n; i++) { shown[2 * i] = Math.max(0, Dial.GLYPHS.indexOf(v.charAt(i))); shown[2 * i + 1] = x0 + i * w; }
         add(type, set, x, base - cap - 3, max, shown);
@@ -134,12 +135,12 @@ final class Faces {
         center(wx.place, fit(font(gid, 16, W), wx.place, 200), 180, 276);
         begin();
         Bitmap[] big = digits(font("BarlowSemiCondensed-Light.ttf", 45, W), 45, 33);
-        number(Dial.HOUR, big, 92, 117, 45, 2, hh, false);
-        number(Dial.MINUTE, big, 170, 117, 45, 2, mm, false);
+        number(Dial.HOUR, big, 92, 117, 45, 2, hh, -1);
+        number(Dial.MINUTE, big, 170, 117, 45, 2, mm, -1);
         Paint g18 = font(gid, 18, W), g19 = font(gid, 19, W);
         Bitmap[] td = digits(g19, 19, 0);
         int tn = tempCells(), dgx = 236 + tn * td[0].getWidth();
-        number(Dial.TEMP, td, 236, 91, 19, tn, temp, false);
+        number(Dial.TEMP, td, 236, 91, 19, tn, temp, 1);
         Bitmap dg = degree(g19, 10, 25, 22);
         add(Dial.TEMP_UNIT, new Bitmap[]{dg, dg}, dgx, 69, 1, 0, dgx);
         Bitmap[] wn = words(twice("PAZ", "PZT", "SAL", "ÇAR", "PER", "CUM", "CMT"), font("Barlow-Bold.ttf", 18, W), 18, false),
@@ -148,7 +149,7 @@ final class Faces {
         int mx = 93 + wn[0].getWidth() + 10, nx = mx + mn[0].getWidth() + 9;
         add(Dial.WEEKDAY, wn, 93, 120, 1, wd, 93);
         add(Dial.MONTH_NAME, mn, mx, 120, 1, mo, mx);
-        number(Dial.DAY, od, nx, 146, 18, 2, dd, false);
+        number(Dial.DAY, od, nx, 146, 18, 2, dd, -1);
         int h = now.get(Calendar.HOUR_OF_DAY), m = now.get(Calendar.MINUTE), s = now.get(Calendar.SECOND), dark = Color.rgb(59, 59, 59);
         hand(Dial.HOUR_HAND, 74, 5, dark, h % 12 * 30 + m / 2f, false);
         hand(Dial.MINUTE_HAND, 108, 4, dark, m * 6, false);
@@ -181,17 +182,17 @@ final class Faces {
         for (int y : new int[]{202, 169}) c.drawCircle(x0 + 2 * bw + 11, y + 5, 5, Icons.fill(W));
         begin();
         Bitmap[] set = digits(big, 66, bw);
-        number(Dial.HOUR, set, x0, 214, 66, 2, hh, false);
-        number(Dial.MINUTE, set, x0 + 2 * bw + 22, 214, 66, 2, mm, false);
-        // saatin 16 durumu (açık, parçalı, kapalı, çisenti, yağmur, fırtına, şiddetli yağmur, karla karışık, kar ×3, rüzgâr, toz ×2, sis, pus)
+        number(Dial.HOUR, set, x0, 214, 66, 2, hh, -1);
+        number(Dial.MINUTE, set, x0 + 2 * bw + 22, 214, 66, 2, mm, -1);
+        // resmin sırası = gönderilen hava durumu (Wx.kind): 1 güneşli, 2 bulutlu, 3 kapalı, 4 sağanak, 5 fırtına, 6 karla karışık, 7 hafif, 8 kuvvetli yağmur, 9 kar, 10 kum, 11 pus, 12 rüzgâr
         boolean day = wx.day(now);
-        int[] ids = {day ? 18 : 1, day ? 11 : 12, 2, 3, 14, 19, 9, 16, 15, 15, 15, 4, 4, 4, 4, 4};
+        int[] ids = {2, day ? 18 : 1, day ? 11 : 12, 2, 16, 19, 17, 14, 9, 15, 4, 4, 23, 2, 2, 2};
         Bitmap[] icons = new Bitmap[16];
         for (int i = 0; i < 16; i++) icons[i] = Icons.icon(ids[i], 54);
-        add(Dial.WEATHER, icons, 104, 72, 1, shownIcon(wx.code), 104);
+        add(Dial.WEATHER, icons, 104, 72, 1, Wx.kind(wx.code), 104);
         Paint tf = font(light, 38, W);
         Bitmap[] td = digits(tf, 38, 0);
-        number(Dial.TEMP, td, 170, 118, 38, tempCells(), temp, false);
+        number(Dial.TEMP, td, 170, 118, 38, tempCells(), temp, 1);
         Bitmap dg = degree(tf, 24, 58, 55);
         int dx = 170 + tempCells() * td[0].getWidth() + 1;
         add(Dial.TEMP_UNIT, new Bitmap[]{dg, dg}, dx, 63, 1, 0, dx);
@@ -201,7 +202,7 @@ final class Faces {
                 mn = words(twice("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"), f, 18, false);
         int dw = dn[0].getWidth(), x1 = 180 - dw, wx1 = x1 - 7 - wn[0].getWidth();
         add(Dial.WEEKDAY, wn, wx1, 222, 1, wd, wx1);
-        number(Dial.DAY, dn, x1, 248, 17, 2, dd, false);
+        number(Dial.DAY, dn, x1, 248, 17, 2, dd, -1);
         add(Dial.MONTH_NAME, mn, 180 + dw + 7, 222, 1, mo, 180 + dw + 7);
         // pil: 5 kademe
         Bitmap[] bat = new Bitmap[5];
@@ -213,20 +214,8 @@ final class Faces {
         }
         add(Dial.BATTERY, bat, 92, 271, 1, 4, 92);
         Bitmap[] sn = digits(font(semi, 15, W), 15, 0);
-        number(Dial.BATTERY_NUM, sn, 132, 287, 15, 3, "83", true);
-        number(Dial.STEPS, sn, 182, 287, 15, 5, "6248", true);
-    }
-
-    private static int shownIcon(int code) {
-        if (code == 0) return 0;
-        if (code <= 2) return 1;
-        if (code == 3) return 2;
-        if (code == 45 || code == 48) return 14;
-        if (code >= 51 && code <= 57) return 3;
-        if (code == 65 || code == 82) return 6;
-        if (code >= 61 && code <= 67 || code == 80 || code == 81) return 4;
-        if (code >= 71 && code <= 77 || code == 85 || code == 86) return 9;
-        return 5;
+        number(Dial.BATTERY_NUM, sn, 132, 287, 15, 3, "83", 0);
+        number(Dial.STEPS, sn, 182, 287, 15, 5, "6248", 0);
     }
 
     /** Gönderildiği andaki gökyüzü (iPhone sürümündeki resimler). 410×502 resmin ortası kullanılır */

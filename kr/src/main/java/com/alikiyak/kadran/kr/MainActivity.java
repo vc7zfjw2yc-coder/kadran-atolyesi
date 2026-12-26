@@ -60,9 +60,9 @@ public class MainActivity extends Activity {
     private LinearLayout devBox;
     private final ImageView[] pics = new ImageView[3];
     private final FrameLayout[] rings = new FrameLayout[3];
-    private TextView status, wxText, sentText, logText;
+    private TextView iconText, status, wxText, sentText, logText;
     private ProgressBar bar;
-    private Button send, sendWx, refresh;
+    private Button send, sendWx, refresh, icons;
     private int face;
     private boolean scanning;
     private float dp;
@@ -193,7 +193,9 @@ public class MainActivity extends Activity {
 
     // ---- gönderme
 
-    private void send(boolean dial) {
+    private void send(boolean dial) { send(dial, false); }
+    /** test: hava simgelerini sırayla gösterir */
+    private void send(boolean dial, boolean test) {
         String dev = prefs.getString("dev", null);
         if (dev == null) return;
         if (ad == null || !ad.isEnabled()) { show("Bluetooth kapalı.", true); return; }
@@ -204,18 +206,21 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         enable();
         int f = face;
+        iconText.setVisibility(test ? View.VISIBLE : View.GONE);
         new Thread(() -> {
             String msg; boolean bad = false;
             try {
                 Wx.State s = Wx.load(this);
                 if (!s.fresh()) try { s = Wx.fetch(this); } catch (Exception e) { if (!dial) throw e; }
+                if (test && s.days.isEmpty()) throw new Exception("Önce havayı yenile.");
                 byte[] file = dial ? Faces.make(getAssets(), f, s, Calendar.getInstance()).file : null;
                 if (dial) say(Faces.NAMES[f] + ": " + file.length / 1024 + " KB");
-                msg = new Link(this, new Link.Listener() {
+                Link l = new Link(this, new Link.Listener() {
                     public void log(String t) { say(t); }
                     public void status(String t) { ui.post(() -> show(t, false)); }
                     public void progress(int v) { ui.post(() -> bar.setProgress(v)); }
-                }).run(ad.getRemoteDevice(dev), file, s.fresh() ? s : null);
+                });
+                msg = test ? l.icons(ad.getRemoteDevice(dev), s) : l.run(ad.getRemoteDevice(dev), file, s.fresh() ? s : null);
             } catch (Exception e) {
                 bad = true;
                 msg = e instanceof SecurityException ? "Bluetooth izni verilmemiş." : e.getMessage() == null ? "Beklenmeyen hata: " + e : e.getMessage();
@@ -229,14 +234,14 @@ public class MainActivity extends Activity {
             });
         }).start();
     }
-    private void show(String t, boolean bad) { status.setText(t); status.setTextColor(bad ? BAD : INK); status.setVisibility(View.VISIBLE); }
+    private void show(String t, boolean bad) { status.setText(t); status.setTextColor(bad ? BAD : INK); status.setVisibility(View.VISIBLE); iconText.setText(t); }
     private void say(String t) {
         String s = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "  " + t + "\n";
         ui.post(() -> { log.append(s); logText.setText(log); });
     }
     private void enable() {
         boolean on = prefs.getString("dev", null) != null && !Link.busy.get();
-        for (Button b : new Button[]{send, sendWx}) { b.setEnabled(on); b.setAlpha(on ? 1 : 0.45f); }
+        for (Button b : new Button[]{send, sendWx, icons}) { b.setEnabled(on); b.setAlpha(on ? 1 : 0.45f); }
         send.setText(Link.busy.get() ? "Gönderiliyor…" : "Kr'ye gönder");
     }
     private void choose(int f) {
@@ -293,6 +298,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, px(50), 1.35f); l2.leftMargin = px(10); r2.addView(sendWx, l2);
         p.addView(toggle("Havayı kendiliğinden gönder", "auto", true, () -> WxJob.apply(this)), wide(12));
         p.addView(toggle("Kadranda semti de yaz (Mamak, Kayaş)", "semt", false, this::loadWx), wide(8));
+
+        icons = button("Hava simgelerini dene", false); icons.setOnClickListener(v -> send(false, true)); p.addView(icons, wide(12));
+        p.addView(text("Saatte Hava kadranı açıkken bas. 11 simge 5'er saniye arayla geçer, adları burada yazar.", 13, MUTE, false), wide(6));
+        iconText = text("", 17, INK, true); iconText.setVisibility(View.GONE); p.addView(iconText, wide(8));
 
         head(col, "Kayıt");
         logText = text("", 12, MUTE, false); logText.setTypeface(Typeface.MONOSPACE); logText.setTextIsSelectable(true);

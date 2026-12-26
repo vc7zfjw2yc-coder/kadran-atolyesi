@@ -68,6 +68,27 @@ final class Link extends BluetoothGattCallback {
         }
     }
 
+    static final int[] KINDS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12};
+    static final String[] KIND_NAMES = {"Güneş (gece hilal)", "Parçalı bulut", "Kapalı, yağmursuz", "Sağanak", "Şimşek", "Yağmur ve kar", "Hafif yağmur", "Kuvvetli yağmur", "Kar", "Sis", "Rüzgâr"};
+
+    /** Hava kadranı saatteyken simgeleri sırayla gösterir, sonunda gerçek havayı geri koyar */
+    String icons(BluetoothDevice dev, Wx.State wx) throws Exception {
+        try {
+            open(dev);
+            byte[] p = Wx.packets(wx).get(0);
+            for (int i = 0; i < KINDS.length; i++) {
+                byte[] q = p.clone(); q[2] = (byte) KINDS[i];
+                ask("simge " + KINDS[i], 5, 2, null, q);
+                L.status((i + 1) + " / " + KINDS.length + "\nSaatte görünmesi gereken: " + KIND_NAMES[i]);
+                Thread.sleep(5000);
+            }
+            weather(wx);
+            return "Simge denemesi bitti, gerçek hava geri gönderildi.";
+        } finally {
+            if (gatt != null) { try { gatt.disconnect(); Thread.sleep(300); } catch (Exception ignored) {} gatt.close(); }
+        }
+    }
+
     private void open(BluetoothDevice dev) throws Exception {
         L.status("Kr'ye bağlanılıyor…");
         for (int n = 1; ; n++) {
