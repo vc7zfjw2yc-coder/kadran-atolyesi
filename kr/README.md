@@ -1,0 +1,10 @@
+# Kadran Atölyesi Kr
+
+Yuvarlak Kieslect Kr için ayrı Android uygulaması. KS Pro uygulamasına (`app`) dokunmaz.
+Saatin komutları ve kadran dosyası: kadran-atolyesi-ios deposunda `docs/KR.md`.
+
+- `Dial.java` kadran dosyası, `Faces.java` iki kadran, `Icons.java` hava simgeleri
+- `Wx.java` hava ve hava paketleri, `Link.java` Bluetooth, `WxJob.java` arka planda hava, `MainActivity.java` ekran
+- `kr.yml` her değişiklikte dener ve derler; APK ile kadran resimleri `kr-apk` dalındadır
+
+Design: Ali Kıyak

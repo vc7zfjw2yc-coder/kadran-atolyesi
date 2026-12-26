@@ -254,7 +254,7 @@ final class Faces {
         if ((clear || partly) && (twi ? clear : !day)) {   // hilal
             float r = twi ? 18 : 24;
             Path disk = new Path(), cut = new Path();
-            disk.addCircle(296, 148, r, Path.Direction.CW); cut.addCircle(296 + r * 0.5f, 148 - r * 0.1f, r * 0.95f, Path.Direction.CW);
+            disk.addCircle(335, 174, r, Path.Direction.CW); cut.addCircle(335 + r * 0.5f, 174 - r * 0.1f, r * 0.95f, Path.Direction.CW);
             disk.op(cut, Path.Op.DIFFERENCE); c.drawPath(disk, Icons.fill(Color.rgb(245, 245, 240)));
         }
         c.restore();
