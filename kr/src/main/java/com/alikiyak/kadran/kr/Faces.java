@@ -218,15 +218,26 @@ final class Faces {
         number(Dial.STEPS, sn, 182, 287, 15, 5, "6248", 0);
     }
 
+    /** Gökyüzü resminin adı; açık gece ve açık akşamda resim yok, çizilir */
+    private static String photo(Wx.State wx, Calendar now) {
+        int code = wx.code;
+        boolean clear = code == 0, partly = code == 1 || code == 2, rain = code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95;
+        if (wx.twilight(now)) return clear ? null : partly ? "aksam_parcali" : "aksam_bulutlu";
+        if (wx.day(now)) return clear ? "gunduz_gunesli" : partly ? "gunduz_parcali" : rain ? "gunduz_yagmurlu" : "gunduz_bulutlu";
+        return clear ? null : partly ? "gece_parcali" : "gece_bulutlu";
+    }
+    /** Kadranın yer adı dışında sabit çizilen hali: değişirse kadranın yenilenmesi gerekir */
+    static String look(int face, Wx.State wx, Calendar now) {
+        String cells = Math.min(wx.temp, wx.lo) <= -10 ? "3" : "2";
+        return face == ORANGE ? cells : cells + "|" + photo(wx, now) + "|" + (wx.day(now) ? "g" : "n") + (wx.twilight(now) ? "a" : "");
+    }
+
     /** Gönderildiği andaki gökyüzü (iPhone sürümündeki resimler). 410×502 resmin ortası kullanılır */
     private void paintSky() {
         int code = wx.code;
-        boolean day = wx.day(now), twi = wx.twilight(now), clear = code == 0, partly = code == 1 || code == 2,
-                rain = code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95;
+        boolean day = wx.day(now), twi = wx.twilight(now), clear = code == 0, partly = code == 1 || code == 2;
         c.save(); c.translate(-25, -56);
-        String n = twi ? (clear ? null : partly ? "aksam_parcali" : "aksam_bulutlu")
-                : day ? (clear ? "gunduz_gunesli" : partly ? "gunduz_parcali" : rain ? "gunduz_yagmurlu" : "gunduz_bulutlu")
-                : clear ? null : partly ? "gece_parcali" : "gece_bulutlu";
+        String n = photo(wx, now);
         Bitmap im = null;
         if (n != null) try (InputStream in = as.open("hw_" + n + ".jpg")) { im = BitmapFactory.decodeStream(in); } catch (Exception ignored) {}
         if (im != null) c.drawBitmap(im, null, new RectF(0, 0, 410, 502), new Paint(Paint.FILTER_BITMAP_FLAG));

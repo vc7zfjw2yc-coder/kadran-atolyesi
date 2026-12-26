@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     private LinearLayout devBox;
     private final ImageView[] pics = new ImageView[3];
     private final FrameLayout[] rings = new FrameLayout[3];
-    private TextView iconText, status, wxText, sentText, logText;
+    private TextView bgHint, bgText, iconText, status, wxText, sentText, logText;
     private ProgressBar bar;
     private Button send, sendWx, refresh, icons;
     private int face;
@@ -93,8 +93,8 @@ public class MainActivity extends Activity {
         return checkSelfPermission(Build.VERSION.SDK_INT >= 31 ? Manifest.permission.BLUETOOTH_CONNECT : Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 && (Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED);
     }
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { scan(); loadWx(); }
-    @Override protected void onResume() { super.onResume(); scan(); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 2) { showWx(); return; } scan(); loadWx(); }
+    @Override protected void onResume() { super.onResume(); scan(); showWx(); }
     @Override protected void onPause() { super.onPause(); stopScan(); }
 
     // ---- saat arama
@@ -175,6 +175,10 @@ public class MainActivity extends Activity {
     private void showWx() {
         Wx.State s = Wx.load(this);
         wxText.setText(s.at == 0 ? "Hava henüz alınmadı." : s.place + ": " + s.text() + " (" + s.lo + "° / " + s.hi + "°), " + hm(s.at));
+        bgHint.setVisibility(Build.VERSION.SDK_INT >= 29 && prefs.getBoolean("autoDial", true) && Wx.located(this)
+                && checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED ? View.VISIBLE : View.GONE);
+        String bg = prefs.getString("bg", "");
+        bgText.setText(bg.isEmpty() ? "Arka planda henüz bir şey gönderilmedi." : "Arka planda:\n" + bg);
         long at = prefs.getLong("sentAt", 0);
         sentText.setText(at == 0 ? "Kr'ye hava henüz gönderilmedi. İlk gönderimden sonra uygulama havayı yaklaşık yarım saatte bir kendisi gönderir."
                 : "Kr'ye son gönderim: " + new SimpleDateFormat("d MMM HH:mm", new Locale("tr")).format(new Date(at)) + ", " + prefs.getString("sentText", ""));
@@ -213,7 +217,8 @@ public class MainActivity extends Activity {
                 Wx.State s = Wx.load(this);
                 if (!s.fresh()) try { s = Wx.fetch(this); } catch (Exception e) { if (!dial) throw e; }
                 if (test && s.days.isEmpty()) throw new Exception("Önce havayı yenile.");
-                byte[] file = dial ? Faces.make(getAssets(), f, s, Calendar.getInstance()).file : null;
+                Calendar c = Calendar.getInstance();
+                byte[] file = dial ? Faces.make(getAssets(), f, s, c).file : null;
                 if (dial) say(Faces.NAMES[f] + ": " + file.length / 1024 + " KB");
                 Link l = new Link(this, new Link.Listener() {
                     public void log(String t) { say(t); }
@@ -221,6 +226,7 @@ public class MainActivity extends Activity {
                     public void progress(int v) { ui.post(() -> bar.setProgress(v)); }
                 });
                 msg = test ? l.icons(ad.getRemoteDevice(dev), s) : l.run(ad.getRemoteDevice(dev), file, s.fresh() ? s : null);
+                if (dial) WxJob.sent(prefs, f, s, c);
             } catch (Exception e) {
                 bad = true;
                 msg = e instanceof SecurityException ? "Bluetooth izni verilmemiş." : e.getMessage() == null ? "Beklenmeyen hata: " + e : e.getMessage();
@@ -284,7 +290,13 @@ public class MainActivity extends Activity {
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setProgressTintList(ColorStateList.valueOf(ACC)); bar.setVisibility(View.GONE); col.addView(bar, wide(8));
         status = text("", 16, INK, true); status.setVisibility(View.GONE); col.addView(status, wide(10));
-        col.addView(text("Gönderirken uygulamayı kapatma. Kr dışarıdan tek kadran tutar, yeni gönderdiğin eskisinin yerine geçer. Yer adı ve gökyüzü gönderdiğin andaki halidir.", 13, MUTE, false), wide(10));
+        col.addView(text("Gönderirken uygulamayı kapatma. Kr dışarıdan tek kadran tutar, yeni gönderdiğin eskisinin yerine geçer. Yer adı ve gökyüzü kadranın içine çizilir.", 13, MUTE, false), wide(10));
+        LinearLayout ap = box(); ap.setBackground(panel(LINE)); ap.setPadding(px(16), px(10), px(16), px(12)); col.addView(ap, wide(12));
+        ap.addView(toggle("Yer ve gökyüzü değişince kadranı yenile", "autoDial", true, () -> { WxJob.apply(this); showWx(); }));
+        ap.addView(text("Kadranı bir kez elle gönderdikten sonra başlar. Yeni yerde en az 20 dakika kalınca ya da gökyüzü değişince, en fazla saatte bir gönderir.", 13, MUTE, false), wide(4));
+        bgHint = text("Uygulama kapalıyken yeri bulması için konum izni \"Her zaman izin ver\" olmalı. Ayarlamak için buraya dokun.", 14, 0xFFFFC04D, true);
+        bgHint.setOnClickListener(v -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 2));
+        ap.addView(bgHint, wide(8));
 
         head(col, "Hava");
         LinearLayout p = box(); p.setBackground(panel(LINE)); p.setPadding(px(16), px(14), px(16), px(14)); col.addView(p, wide(4));
@@ -307,9 +319,10 @@ public class MainActivity extends Activity {
         logText = text("", 12, MUTE, false); logText.setTypeface(Typeface.MONOSPACE); logText.setTextIsSelectable(true);
         logText.setHint("Gönderince saatle konuşma burada görünür."); logText.setHintTextColor(MUTE);
         col.addView(logText, wide(4));
+        bgText = text("", 12, MUTE, false); bgText.setTypeface(Typeface.MONOSPACE); col.addView(bgText, wide(10));
         Button copy = button("Kaydı kopyala", false); col.addView(copy, wide(10));
         copy.setOnClickListener(v -> {
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kr kaydı", status.getText() + "\n" + log));
+            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kr kaydı", status.getText() + "\n" + log + bgText.getText()));
             Toast.makeText(this, "Kayıt kopyalandı", Toast.LENGTH_SHORT).show();
         });
         TextView by = text("Design: Ali Kıyak", 13, MUTE, false); by.setGravity(Gravity.CENTER); col.addView(by, wide(22));

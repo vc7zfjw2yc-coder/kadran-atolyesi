@@ -54,6 +54,24 @@ public class KrTest {
         assertEquals("CB03" + "09000484" + "09000585", Link.hex(p.get(2)));
     }
 
+    @Test public void autoDial() {
+        android.content.SharedPreferences p = RuntimeEnvironment.getApplication().getSharedPreferences("t", 0);
+        long m = 60_000L, t = System.currentTimeMillis();
+        assertTrue(!WxJob.due(p, "Mamak", "x", t));   // elle gönderilmeden başlamaz
+        Calendar noon = Calendar.getInstance(); noon.set(2026, Calendar.DECEMBER, 26, 12, 0, 0);
+        Calendar night = (Calendar) noon.clone(); night.set(Calendar.HOUR_OF_DAY, 21);
+        Wx.State s = st(9, 3, 4); s.place = "Altındağ, Gültepe";
+        String look = Faces.look(Faces.SKY, s, noon);
+        WxJob.sent(p, Faces.SKY, s, noon); p.edit().putLong("dialAt", t).apply();
+        assertTrue(!WxJob.due(p, s.place, look, t + 90 * m));
+        assertTrue(!WxJob.due(p, s.place, Faces.look(Faces.SKY, s, night), t + 30 * m));   // saat dolmadı
+        assertTrue(WxJob.due(p, s.place, Faces.look(Faces.SKY, s, night), t + 61 * m));
+        assertTrue(!WxJob.due(p, "Mamak", look, t + 90 * m));    // yeni yer ilk kez görüldü
+        assertTrue(!WxJob.due(p, "Çankaya", look, t + 120 * m)); // hâlâ yolda
+        assertTrue(WxJob.due(p, "Çankaya", look, t + 150 * m));  // yerleşti
+        assertEquals(Faces.look(Faces.ORANGE, s, noon), Faces.look(Faces.ORANGE, s, night));
+    }
+
     @Test public void screen() throws Exception {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         Thread.sleep(3000);

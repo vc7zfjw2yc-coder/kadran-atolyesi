@@ -189,7 +189,7 @@ final class Wx {
         if (s.days.isEmpty()) throw new Exception("Hava servisi eksik yanıt verdi.");
         s.hi = s.days.get(0)[1]; s.lo = s.days.get(0)[2];
         s.rise = tail(day, "sunrise"); s.set = tail(day, "sunset");
-        String p = place(c, lat, lon, pr.getBoolean("semt", false));
+        String p = place(c, lat, lon, pr.getBoolean("semt", false), old.place);
         s.place = p != null ? p : old.place;
         s.at = System.currentTimeMillis();
         save(c, s);
@@ -204,7 +204,8 @@ final class Wx {
 
     /** İlçe; semt istenirse "Mamak, Kayaş". Android semti bilmiyorsa OpenStreetMap'e sorulur */
     @SuppressWarnings("deprecation")
-    private static String place(Context c, double lat, double lon, boolean withSemt) {
+    private static String place(Context c, double lat, double lon, boolean withSemt, String old) {
+        boolean asked = false;
         String ilce = null, semt = null;
         try {
             List<Address> as = new Geocoder(c, new Locale("tr", "TR")).getFromLocation(lat, lon, 1);
@@ -218,7 +219,10 @@ final class Wx {
         if (semt == null) try {
             JSONObject a = get(String.format(Locale.US, "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=%.5f&lon=%.5f&zoom=16&addressdetails=1&accept-language=tr", lat, lon)).getJSONObject("address");
             for (String k : new String[]{"suburb", "neighbourhood", "quarter", "village"}) if (a.has(k)) { semt = a.getString(k); break; }
+            asked = true;
         } catch (Exception ignored) {}
+        // harita yanıt vermediyse aynı ilçedeki son ad kalsın: kadran boşuna yenilenmesin
+        if (semt == null && !asked && old.startsWith(ilce + ", ")) return old;
         if (semt != null) semt = semt.replaceAll(" (Mahallesi|Mah\\.|Mh\\.)$", "");
         return semt == null || semt.isEmpty() || semt.equals(ilce) ? ilce : ilce + ", " + semt;
     }
