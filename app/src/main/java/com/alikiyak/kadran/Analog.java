@@ -108,6 +108,7 @@ class Analog {
         Bitmap[] days = FaceRenderer.wordSet(sp, FaceRenderer.DAYS, 22, FaceRenderer.accent(s, 255), w1);
         Bitmap[] dd = FaceRenderer.digitSet(sp, 25, w2, Color.WHITE, Color.WHITE);
         int bw = w1[0] + 2 * w2[0] + 22, bh = Math.max(w1[1], w2[1]) + 12;
+        if (x > CX) x = Math.min(x, 324 - bw);   // "3" rakamına binmesin
         Canvas c = new Canvas(L.bg);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(Color.argb(70, 255, 255, 255));

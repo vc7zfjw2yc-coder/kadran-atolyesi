@@ -78,6 +78,8 @@ public class KrTest {
         for (int i = 0; i < com.alikiyak.kadran.FaceRenderer.TEMPLATES.length; i++) {
             d.template = i;
             png(com.alikiyak.kadran.FaceRenderer.compose(com.alikiyak.kadran.FaceRenderer.layout(d)), String.format("ks%02d.png", i));
+            if (i == 5) for (d.font = 1; d.font < com.alikiyak.kadran.FaceRenderer.FONTS.length; d.font++) png(com.alikiyak.kadran.FaceRenderer.compose(com.alikiyak.kadran.FaceRenderer.layout(d)), "analog" + d.font + ".png");
+            d.font = 0;
         }
     }
 
