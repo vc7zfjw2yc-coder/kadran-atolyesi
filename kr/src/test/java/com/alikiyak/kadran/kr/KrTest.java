@@ -72,6 +72,15 @@ public class KrTest {
         assertEquals(Faces.look(Faces.ORANGE, s, noon), Faces.look(Faces.ORANGE, s, night));
     }
 
+    @Test public void templates() throws Exception {
+        com.alikiyak.kadran.FaceRenderer.init(RuntimeEnvironment.getApplication().getAssets());
+        com.alikiyak.kadran.FaceRenderer.Design d = new com.alikiyak.kadran.FaceRenderer.Design();
+        for (int i = 0; i < com.alikiyak.kadran.FaceRenderer.TEMPLATES.length; i++) {
+            d.template = i;
+            png(com.alikiyak.kadran.FaceRenderer.compose(com.alikiyak.kadran.FaceRenderer.layout(d)), String.format("ks%02d.png", i));
+        }
+    }
+
     @Test public void screens() throws Exception {
         org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", "android.permission.ACCESS_COARSE_LOCATION");
         shot(Home.class, "acilis.png");
@@ -80,7 +89,7 @@ public class KrTest {
     }
     private static void shot(Class<? extends android.app.Activity> k, String name) throws Exception {
         android.app.Activity a = Robolectric.buildActivity(k).setup().get();
-        Thread.sleep(2500);
+        Thread.sleep(6000);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         android.view.ViewGroup sv = (android.view.ViewGroup) ((android.view.ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
         View col = sv.getChildAt(0);

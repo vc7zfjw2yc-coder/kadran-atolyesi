@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         col.addView(panel);
 
         panel.addView(label("Şablon"));
-        panel.addView(chips(FaceRenderer.TEMPLATES, () -> d.template, v -> d.template = v));
+        panel.addView(templates());
         panel.addView(label("Arka plan"));
         panel.addView(chips(FaceRenderer.STYLES, () -> d.style, v -> {
             d.style = v;
@@ -543,6 +543,68 @@ public class MainActivity extends Activity {
     // ---------------- arayüz parçaları ----------------
     interface Getter { int get(); }
     interface Setter { void set(int v); }
+
+    final java.util.concurrent.ExecutorService drawer = java.util.concurrent.Executors.newSingleThreadExecutor();
+    volatile int drawing;
+    String drawn = "";
+    @Override protected void onDestroy() { super.onDestroy(); drawing++; ui.removeCallbacksAndMessages(null); drawer.shutdownNow(); }
+
+    /** Şablonlar küçük önizlemeleriyle; renk, yazı tipi ve öbür seçimler değişince yeniden çizilir */
+    View templates() {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        hs.addView(row);
+        int n = FaceRenderer.TEMPLATES.length, w = px(104), h = w * 502 / 410;
+        ImageView[] pics = new ImageView[n]; FrameLayout[] rings = new FrameLayout[n]; TextView[] names = new TextView[n];
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER_HORIZONTAL);
+            rings[i] = new FrameLayout(this); rings[i].setPadding(px(5), px(5), px(5), px(5));
+            pics[i] = new ImageView(this); pics[i].setScaleType(ImageView.ScaleType.FIT_XY); pics[i].setBackgroundColor(Color.BLACK);
+            pics[i].setContentDescription(FaceRenderer.TEMPLATES[i]);
+            pics[i].setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), px(20)); }
+            });
+            pics[i].setClipToOutline(true);
+            rings[i].addView(pics[i], new FrameLayout.LayoutParams(w, h));
+            c.addView(rings[i]);
+            names[i] = text(FaceRenderer.TEMPLATES[i], 14, MUTE, false); names[i].setGravity(Gravity.CENTER); names[i].setPadding(0, px(5), 0, 0);
+            c.addView(names[i]);
+            c.setOnClickListener(v -> { d.template = idx; refresh(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = px(6);
+            row.addView(c, lp);
+        }
+        refreshers.add(() -> {
+            for (int i = 0; i < n; i++) {
+                boolean on = d.template == i;
+                int[] a = FaceRenderer.COLORS[d.color];
+                GradientDrawable g = new GradientDrawable(); g.setCornerRadius(px(25)); g.setColor(Color.TRANSPARENT);
+                g.setStroke(px(on ? 3 : 1), on ? Color.rgb(a[0], a[1], a[2]) : LINE);
+                rings[i].setBackground(g); names[i].setTextColor(on ? INK : MUTE);
+            }
+            Calendar now = Calendar.getInstance();
+            String key = d.style + "," + d.color + "," + d.font + "," + d.fill + "," + d.position + "," + d.size + "," + d.glow + "," + d.date + d.steps + d.heart + d.battery
+                    + System.identityHashCode(d.photo) + "," + now.get(Calendar.HOUR_OF_DAY) + ":" + now.get(Calendar.MINUTE);
+            if (key.equals(drawn)) return;
+            drawn = key;
+            int turn = ++drawing;
+            FaceRenderer.Design k = new FaceRenderer.Design();
+            k.style = d.style; k.color = d.color; k.font = d.font; k.fill = d.fill; k.position = d.position; k.size = d.size; k.glow = d.glow;
+            k.date = d.date; k.steps = d.steps; k.heart = d.heart; k.battery = d.battery; k.photo = d.photo;
+            drawer.execute(() -> {
+                for (int i = 0; i < n && turn == drawing; i++) {
+                    k.template = i;
+                    Bitmap b = Bitmap.createScaledBitmap(FaceRenderer.compose(FaceRenderer.layout(k)), w, h, true);
+                    int at = i;
+                    ui.post(() -> { if (turn == drawing) pics[at].setImageBitmap(b); });
+                }
+            });
+        });
+        return hs;
+    }
 
     View chips(String[] items, Getter g, Setter s) {
         HorizontalScrollView hs = new HorizontalScrollView(this);
