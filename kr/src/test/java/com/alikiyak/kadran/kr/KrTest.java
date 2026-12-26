@@ -1,0 +1,69 @@
+package com.alikiyak.kadran.kr;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.res.AssetManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.Calendar;
+import java.util.List;
+
+/** Kadranları gerçek Android çizimiyle üretir, dosyayı denetler ve kr/build/kr-out içine koyar */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = 34, qualifiers = "w384dp-h832dp-xhdpi")
+public class KrTest {
+    private static File out(String n) { File d = new File("build/kr-out"); d.mkdirs(); return new File(d, n); }
+    private static void png(Bitmap b, String n) throws Exception { try (FileOutputStream o = new FileOutputStream(out(n))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); } }
+    private static Wx.State st(int temp, int code, int lo) { Wx.State s = new Wx.State(); s.temp = temp; s.code = code; s.lo = lo; s.hi = temp + 4; s.rise = "07:50"; s.set = "17:20"; return s; }
+
+    @Test public void faces() throws Exception {
+        AssetManager as = RuntimeEnvironment.getApplication().getAssets();
+        Object[][] cases = {{"a", st(-12, 3, -12), 18, 50}, {"b", st(7, 0, 1), 13, 8}, {"c", st(4, 0, -2), 21, 34}, {"d", st(9, 2, 3), 17, 45}, {"e", st(5, 63, 2), 11, 11}};
+        for (Object[] k : cases) for (int f = 1; f <= 2; f++) {
+            Calendar c = Calendar.getInstance(); c.set(2026, Calendar.DECEMBER, 25, (int) k[2], (int) k[3], 25);
+            Faces.Made m = Faces.make(as, f, (Wx.State) k[1], c);
+            assertNull(Dial.problem(m.file));
+            assertTrue(m.file.length > 40_000);
+            png(m.preview, "kr" + f + k[0] + ".png");
+            try (FileOutputStream o = new FileOutputStream(out("kr" + f + k[0] + ".bin"))) { o.write(m.file); }
+        }
+    }
+
+    @Test public void weatherPackets() {
+        Wx.State s = st(-2, 61, -5); s.hi = 4;
+        s.days.add(new int[]{3, 4, -5});
+        for (int i = 0; i < 6; i++) s.days.add(new int[]{71, i, -i});
+        List<byte[]> p = Wx.packets(s);
+        assertEquals("CB01070082048500" + "0000000000000000000000", Link.hex(p.get(0)));
+        assertEquals("CB02" + "09000000" + "09000181" + "09000282" + "09000383", Link.hex(p.get(1)));
+        assertEquals("CB03" + "09000484" + "09000585", Link.hex(p.get(2)));
+    }
+
+    @Test public void screen() throws Exception {
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        Thread.sleep(3000);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        android.view.ViewGroup sv = (android.view.ViewGroup) ((android.view.ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
+        View col = sv.getChildAt(0);
+        col.measure(View.MeasureSpec.makeMeasureSpec(768, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        col.layout(0, 0, 768, col.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(768, col.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b); c.drawColor(0xFF07070A); col.draw(c);
+        png(b, "ekran.png");
+    }
+}
