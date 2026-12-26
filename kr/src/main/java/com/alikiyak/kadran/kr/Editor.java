@@ -78,7 +78,7 @@ public class Editor extends Activity {
         ScrollView sv = new ScrollView(this); tools = box(); tools.setPadding(0, 0, 0, px(28)); sv.addView(tools);
         all.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(all);
-        show(); draw();
+        show(); redraw();
     }
     @Override protected void onPause() { super.onPause(); own.save(this); Wx.prefs(this).edit().putInt("face", Faces.OWN).apply(); }
     @Override protected void onDestroy() { super.onDestroy(); turn++; drawer.shutdownNow(); }
@@ -86,7 +86,7 @@ public class Editor extends Activity {
     // ---- değişiklikler
 
     /** Yalnız ekranı yeniler (sürüklerken) */
-    private void draw() {
+    private void redraw() {
         int t = ++turn;
         String s = own.json(); File f = own.photo;
         drawer.execute(() -> {
@@ -100,12 +100,12 @@ public class Editor extends Activity {
     private void done() {
         String s = own.json();
         if (!s.equals(past.get(past.size() - 1))) { past.add(s); if (past.size() > 40) past.remove(0); }
-        own.save(this); draw(); undo.setAlpha(past.size() > 1 ? 1 : 0.4f);
+        own.save(this); redraw(); undo.setAlpha(past.size() > 1 ? 1 : 0.4f);
     }
     private void back() {
         if (past.size() < 2) return;
         past.remove(past.size() - 1); own = Own.parse(past.get(past.size() - 1), own.photo); own.save(this);
-        if (!own.has(sel)) sel = ""; draw(); show(); undo.setAlpha(past.size() > 1 ? 1 : 0.4f);
+        if (!own.has(sel)) sel = ""; redraw(); show(); undo.setAlpha(past.size() > 1 ? 1 : 0.4f);
     }
     private void select(String k) { if (k.equals(sel)) return; sel = k; show(); stage.invalidate(); }
 
@@ -238,7 +238,7 @@ public class Editor extends Activity {
                         Own.El el = own.get(drag); el.x = Math.max(0, Math.min(360, x + sx)); el.y = Math.max(0, Math.min(360, y + sy));
                         snap = Math.abs(el.x - 180) < 5; if (snap) el.x = 180;
                     } else if (own.ground == Own.PHOTO) { own.px += x - lx; own.py += y - ly; lx = x; ly = y; }
-                    draw(); return true;
+                    redraw(); return true;
                 case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
                     snap = false; if (moved) done(); else performClick(); invalidate(); return true;
             }
@@ -256,7 +256,7 @@ public class Editor extends Activity {
         SeekBar s = new SeekBar(this); s.setMax(max - min); s.setProgress(Math.max(0, Math.min(max, val) - min)); s.setContentDescription(t);
         s.setProgressTintList(ColorStateList.valueOf(ACC)); s.setThumbTintList(ColorStateList.valueOf(Color.WHITE)); s.setPadding(px(14), px(12), px(14), px(12));
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar b, int v, boolean user) { if (user) { n.set(min + v); draw(); } }
+            public void onProgressChanged(SeekBar b, int v, boolean user) { if (user) { n.set(min + v); redraw(); } }
             public void onStartTrackingTouch(SeekBar b) {}
             public void onStopTrackingTouch(SeekBar b) { done(); }
         });
