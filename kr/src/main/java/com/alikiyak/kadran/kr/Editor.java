@@ -113,7 +113,10 @@ public class Editor extends Activity {
 
     private void show() {
         undo.setAlpha(past.size() > 1 ? 1 : 0.4f);
-        tools.removeAllViews();
+        // satırlar yeniden kurulurken kaydırıldıkları yerde kalsın
+        Map<String, Integer> at = new HashMap<>();
+        for (HorizontalScrollView h : strips) at.put((String) h.getTag(), h.getScrollX());
+        strips.clear(); title = ""; tools.removeAllViews();
         head("Öğeler");
         LinearLayout r = strip();
         for (int i = 0; i < Own.KINDS.length; i++) {
@@ -164,6 +167,7 @@ public class Editor extends Activity {
         }
         slider("Karartma", 0, 80, own.dim, v -> own.dim = v);
         Button z = button("Baştan başla", false); z.setOnClickListener(v -> { File f = own.photo; own = new Own(); own.photo = f; sel = "saat"; done(); show(); }); tools.addView(z, wide(20));
+        tools.post(() -> { for (HorizontalScrollView h : strips) { Integer x = at.get((String) h.getTag()); if (x != null) h.scrollTo(x, 0); } });
         tools.addView(text("Bitti'ye basınca tasarımın kaydedilir ve Kr sayfasında seçili gelir. Saate oradan gönderirsin.", 13, MUTE, false), wide(10));
     }
 
@@ -269,12 +273,13 @@ public class Editor extends Activity {
     }
     private LinearLayout.LayoutParams dotSize() { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(px(42), px(42)); l.rightMargin = px(10); return l; }
     private LinearLayout.LayoutParams gap() { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, px(46)); l.rightMargin = px(8); return l; }
-    private LinearLayout strip() { HorizontalScrollView h = new HorizontalScrollView(this); h.setHorizontalScrollBarEnabled(false); LinearLayout r = new LinearLayout(this); h.addView(r); tools.addView(h, wide(8)); return r; }
+    private final List<HorizontalScrollView> strips = new ArrayList<>(); private String title = "";
+    private LinearLayout strip() { HorizontalScrollView h = new HorizontalScrollView(this); h.setTag(title + strips.size()); strips.add(h); h.setHorizontalScrollBarEnabled(false); LinearLayout r = new LinearLayout(this); h.addView(r); tools.addView(h, wide(8)); return r; }
     private TextView chip(String t, boolean on, int col) {
         TextView c = text(t, 15, col, false); c.setGravity(Gravity.CENTER); c.setPadding(px(16), 0, px(16), 0);
         GradientDrawable g = new GradientDrawable(); g.setCornerRadius(px(23)); g.setColor(on ? 0xFF3A2D78 : 0xFF1C1C23); g.setStroke(px(1), on ? ACC : LINE); c.setBackground(g); return c;
     }
-    private void head(String t) { tools.addView(text(t, 16, INK, true), wide(20)); }
+    private void head(String t) { title = t; tools.addView(text(t, 16, INK, true), wide(20)); }
     private void label(String t) { tools.addView(text(t, 14, MUTE, false), wide(10)); }
     private int px(float v) { return Math.round(v * dp); }
     private LinearLayout box() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }

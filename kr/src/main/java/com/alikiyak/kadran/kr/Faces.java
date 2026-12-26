@@ -276,6 +276,19 @@ final class Faces {
     }
     private static int digit(Paint f) { float m = 0; for (int i = 0; i < 10; i++) m = Math.max(m, f.measureText("" + i)); return (int) Math.ceil(m); }
 
+    /** Canlı öğenin yaklaşık genişliği */
+    private float span(String k, Paint f, int cap) {
+        int d = digit(f);
+        switch (k) {
+            case "tarih": return 2 * d + 2 * Math.max(4, cap * 2 / 5) + f.measureText("Cmt") * 1.1f + Math.max(f.measureText("Haz"), f.measureText("Ağu")) * 1.1f + 8;
+            case "derece": return tempCells() * d + f.measureText("°") + 3;
+            case "pil": return 38 * (cap + 3) / 18f + 3 * d + 2;
+            case "adim": return 5 * d;
+            case "nabiz": return cap * 1.05f + 4 + 3 * d;
+            default: return 0;
+        }
+    }
+
     /** still: zemine çizilen kısım; değilse saatin canlı değiştirdiği kısım */
     private void el(Own.El e, boolean still) {
         int cap = e.size, col = e.color;
@@ -299,6 +312,7 @@ final class Faces {
             return;
         }
         Paint f = font(Own.FONTS[e.font], cap, col);
+        while (cap > 9 && span(e.k, f, cap) > 350) f = font(Own.FONTS[e.font], --cap, col);   // ekrandan geniş olmasın
         switch (e.k) {
             case "yer": case "yazi": {
                 String t = e.k.equals("yer") ? wx.place : e.text;

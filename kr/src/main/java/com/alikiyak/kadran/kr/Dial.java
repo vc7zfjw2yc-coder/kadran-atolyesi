@@ -103,6 +103,7 @@ final class Dial {
             int t = u16(b, o), w = u16(b, o + 2), h = u16(b, o + 8), n = b[o + 16] & 0xff;
             long p = u32(b, o + 4);
             if (t <= prev || w == 0 || h == 0 || n == 0 || next >= 0 && next != p) return "öğe " + t + " yanlış";
+            if (t > 3 && (u16(b, o + 10) + w > SIZE || u16(b, o + 12) + h > SIZE)) return "öğe " + t + " ekrandan taşıyor";
             for (int k = 0; k < n; k++) {
                 if (t <= 3) p += (long) w * h * 2; else p = p + 4 <= b.length ? p + 4 + u32(b, (int) p) : b.length + 1L;
                 if (p > b.length) return "öğe " + t + " taşıyor";
