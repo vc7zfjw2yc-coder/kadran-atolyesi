@@ -1,5 +1,6 @@
 package com.alikiyak.kadran.kr;
 
+import android.content.Context;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -17,19 +18,30 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Random;
 
 /** Kr'nin iki yuvarlak kadranı; yerleşim iPhone sürümündeki KrFace ile aynıdır. Design: Ali Kıyak */
 final class Faces {
-    static final int ORANGE = 1, SKY = 2;
-    static final String[] NAMES = {"", "Turuncu saniye", "Hava"};
-    static final String[] INFO = {"", "Saat, tarih, derece ve ibreler canlı", "Hava, derece, saat, tarih, pil ve adım canlı"};
+    static final int ORANGE = 1, SKY = 2, OWN = 3;
+    static final String[] NAMES = {"", "Turuncu saniye", "Hava", "Kendi kadranım"};
+    static final String[] INFO = {"", "Saat, tarih, derece ve ibreler canlı", "Hava, derece, saat, tarih, pil ve adım canlı", "Öğeleri, renkleri ve arka planı sen seçersin"};
 
     static final class Made { byte[] file; Bitmap preview; }
 
-    static Made make(AssetManager as, int face, Wx.State wx, Calendar now) { return new Faces(as, wx, now).run(face); }
+    static Made make(Context c, int face, Wx.State wx, Calendar now) { return make(c, face, face == OWN ? Own.load(c, false) : null, wx, now); }
+    static Made make(Context c, int face, Own own, Wx.State wx, Calendar now) { Faces f = new Faces(c.getAssets(), wx, now); f.own = own; return f.run(face); }
+
+    /** Düzenleme ekranı için: yalnız resim, dosya üretilmez. boxes: öğelerin yerleri */
+    static Bitmap sketch(Context c, Own own, Wx.State wx, Calendar now, Map<String, RectF> boxes) {
+        Faces f = new Faces(c.getAssets(), wx, now); f.own = own; f.fast = true; f.c.drawColor(Color.BLACK); f.own();
+        boxes.putAll(f.boxes); return f.shot;
+    }
+    private Own own; private boolean fast;
+    private final Map<String, RectF> boxes = new HashMap<>();
 
     private static final int S = Dial.SIZE, OR = Color.rgb(240, 120, 36);
     private final AssetManager as; private final Wx.State wx; private final Calendar now;
@@ -49,7 +61,7 @@ final class Faces {
 
     private Made run(int face) {
         c.drawColor(Color.BLACK);
-        if (face == ORANGE) orange(); else sky();
+        if (face == ORANGE) orange(); else if (face == SKY) sky(); else own();
         items.add(new Dial.Entry(Dial.BACKGROUND, S, S, 0, 0, one(Dial.raw(px(bg), 0, false)), -1));
         items.add(new Dial.Entry(Dial.PREVIEW, S, S, 0, 0, one(Dial.raw(px(shot), 0, false)), -1));
         Made m = new Made(); m.file = Dial.build(990_000_000 + face, items); m.preview = shot;
@@ -79,11 +91,13 @@ final class Faces {
     }
     /** shown: önizlemede çizilecek (kare, x) çiftleri */
     private void add(int type, Bitmap[] fr, int x, int y, int span, int... shown) {
-        int w = fr[0].getWidth(), h = fr[0].getHeight(), u = around(x, y, w * span, h);
+        int w = fr[0].getWidth(), h = fr[0].getHeight();
+        for (int i = 0; i < shown.length; i += 2) sc.drawBitmap(fr[shown[i]], shown[i + 1], y, null);
+        if (fast) return;
+        int u = around(x, y, w * span, h);
         List<byte[]> l = new ArrayList<>();
         for (Bitmap b : fr) l.add(Dial.raw(px(b), u, true));
         items.add(new Dial.Entry(type, w, h, x, y, l, -1));
-        for (int i = 0; i < shown.length; i += 2) sc.drawBitmap(fr[shown[i]], shown[i + 1], y, null);
     }
     /** 14'lük rakam takımı; yazı çizgisi üstten cap + 3 aşağıda */
     private Bitmap[] digits(Paint f, int cap, int cell) {
@@ -162,7 +176,7 @@ final class Faces {
         Bitmap b = bmp(W, p + (hub ? 13 : 2)); Canvas k = new Canvas(b);
         k.drawRect(cx - w / 2, 1, cx + w / 2, 1 + len, Icons.fill(col));
         if (hub) { k.drawCircle(cx, p, 11, Icons.fill(Color.rgb(46, 41, 38))); k.drawCircle(cx, p, 7, Icons.fill(col)); }
-        items.add(new Dial.Entry(type, W, b.getHeight(), 180, 180, one(Dial.raw(px(b), 0, true)), p));
+        if (!fast) items.add(new Dial.Entry(type, W, b.getHeight(), 180, 180, one(Dial.raw(px(b), 0, true)), p));
         sc.save(); sc.translate(180, 180); sc.rotate(deg);
         sc.drawBitmap(b, -cx, -p, new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG)); sc.restore();
     }
@@ -206,12 +220,7 @@ final class Faces {
         add(Dial.MONTH_NAME, mn, 180 + dw + 7, 222, 1, mo, 180 + dw + 7);
         // pil: 5 kademe
         Bitmap[] bat = new Bitmap[5];
-        for (int i = 0; i < 5; i++) {
-            bat[i] = bmp(38, 18); Canvas k = new Canvas(bat[i]);
-            k.drawRoundRect(1, 1, 33, 17, 5, 5, Icons.stroke(W, 1.6f));
-            k.drawRect(34, 6, 36, 12, Icons.fill(W));
-            k.drawRoundRect(4, 4, 4 + 26f * (i + 1) / 5, 14, 2.5f, 2.5f, Icons.fill(i == 0 ? Color.rgb(255, 77, 64) : Color.rgb(74, 222, 110)));
-        }
+        for (int i = 0; i < 5; i++) bat[i] = battery(i, W, 1, 38, 18);
         add(Dial.BATTERY, bat, 92, 271, 1, 4, 92);
         Bitmap[] sn = digits(font(semi, 15, W), 15, 0);
         number(Dial.BATTERY_NUM, sn, 132, 287, 15, 3, "83", 0);
@@ -227,9 +236,152 @@ final class Faces {
         return clear ? null : partly ? "gece_parcali" : "gece_bulutlu";
     }
     /** Kadranın yer adı dışında sabit çizilen hali: değişirse kadranın yenilenmesi gerekir */
-    static String look(int face, Wx.State wx, Calendar now) {
+    static String look(int face, Own own, Wx.State wx, Calendar now) {
         String cells = Math.min(wx.temp, wx.lo) <= -10 ? "3" : "2";
+        if (face == OWN) return (own.has("derece") ? cells : "") + (own.ground == Own.SKY ? "|" + photo(wx, now) + wx.twilight(now) : "")
+                + (own.has("hava") ? wx.day(now) ? "g" : "n" : "");
         return face == ORANGE ? cells : cells + "|" + photo(wx, now) + "|" + (wx.day(now) ? "g" : "n") + (wx.twilight(now) ? "a" : "");
+    }
+
+    /** Kadranda yazan yer; yazmıyorsa boş (yer değişince boşuna yenilenmesin) */
+    static String place(int face, Own own, Wx.State wx) { return face == OWN && !own.has("yer") ? "" : wx.place; }
+
+    // ---- 3: kendi kadranım
+
+    private void own() {
+        if (own.ground == Own.SKY) paintSky();
+        else if (own.ground == Own.PHOTO && own.picture() != null) {
+            Bitmap p = own.picture();
+            float k = own.zoom * S / Math.min(p.getWidth(), p.getHeight()), w = p.getWidth() * k, h = p.getHeight() * k;
+            float x = Math.max(S - w, Math.min(0, (S - w) / 2 + own.px)), y = Math.max(S - h, Math.min(0, (S - h) / 2 + own.py));
+            c.drawBitmap(p, null, new RectF(x, y, x + w, y + h), new Paint(Paint.FILTER_BITMAP_FLAG));
+        } else {
+            int[] g = Own.GROUNDS[own.ground < Own.GROUNDS.length ? own.ground : 0];
+            Paint p = new Paint(Paint.DITHER_FLAG); p.setColor(g[0]);
+            if (g.length > 1) p.setShader(new LinearGradient(0, 0, 0, S, g[0], g[1], Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, S, S, p);
+        }
+        if (own.dim > 0) c.drawColor(Color.argb(own.dim * 255 / 100, 0, 0, 0));
+        // önce zemine işlenen parçalar, sonra canlı öğeler, en üstte ibreler
+        for (Own.El e : own.els) if (e.on) el(e, true);
+        begin();
+        for (Own.El e : own.els) if (e.on && !e.fixed()) el(e, false);
+        if (own.has("ibre")) hands(own.get("ibre"));
+    }
+    /** Öğenin sol üst köşesi; ekrandan taşmaz */
+    private int[] spot(Own.El e, float w, float h) {
+        int x = Math.round(Math.max(0, Math.min(S - w, e.x - w / 2))), y = Math.round(Math.max(0, Math.min(S - h, e.y - h / 2)));
+        boxes.put(e.k, new RectF(x, y, x + w, y + h));
+        return new int[]{x, y};
+    }
+    private static int digit(Paint f) { float m = 0; for (int i = 0; i < 10; i++) m = Math.max(m, f.measureText("" + i)); return (int) Math.ceil(m); }
+
+    /** still: zemine çizilen kısım; değilse saatin canlı değiştirdiği kısım */
+    private void el(Own.El e, boolean still) {
+        int cap = e.size, col = e.color;
+        if (e.k.equals("cizgi")) {
+            if (!still) return;
+            Paint t = Icons.stroke(col, 3); t.setStrokeCap(Paint.Cap.BUTT);
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI / 6; float in = 174 - (i % 3 == 0 ? 24 : 15) * e.size / 100f; t.setStrokeWidth(i % 3 == 0 ? 5 : 3);
+                c.drawLine((float) (180 + in * Math.sin(a)), (float) (180 - in * Math.cos(a)), (float) (180 + 174 * Math.sin(a)), (float) (180 - 174 * Math.cos(a)), t);
+            }
+            return;
+        }
+        if (e.k.equals("ibre")) return;
+        if (e.k.equals("hava")) {
+            int[] p = spot(e, cap, cap);
+            if (still) return;
+            boolean day = wx.day(now);
+            int[] ids = {2, day ? 18 : 1, day ? 11 : 12, 2, 16, 19, 17, 14, 9, 15, 4, 4, 23, 2, 2, 2};
+            Bitmap[] ic = new Bitmap[16]; for (int i = 0; i < 16; i++) ic[i] = Icons.icon(ids[i], cap);
+            add(Dial.WEATHER, ic, p[0], p[1], 1, Wx.kind(wx.code), p[0]);
+            return;
+        }
+        Paint f = font(Own.FONTS[e.font], cap, col);
+        switch (e.k) {
+            case "yer": case "yazi": {
+                String t = e.k.equals("yer") ? wx.place : e.text;
+                if (t.isEmpty()) return;
+                fit(f, t, 330); int[] p = spot(e, f.measureText(t), cap * 1.5f);
+                if (still) c.drawText(t, p[0], p[1] + cap * 1.22f, f);
+                return;
+            }
+            case "saat": {
+                while (!e.tall && 4 * digit(f) + cap * 0.33f > 350 || e.tall && 2 * cap + 24 > 340) f = font(Own.FONTS[e.font], --cap, col);
+                int bw = digit(f), gap = Math.max(8, Math.round(cap * (e.tall ? 0.16f : 0.33f)));
+                int[] p = e.tall ? spot(e, 2 * bw, 2 * (cap + 6) + gap) : spot(e, 4 * bw + gap, cap + 6);
+                if (still) {
+                    if (!e.tall) for (float y : new float[]{0.3f, 0.76f}) c.drawCircle(p[0] + 2 * bw + gap / 2f, p[1] + 3 + cap * y, Math.max(2, cap * 0.075f), Icons.fill(col));
+                    return;
+                }
+                Bitmap[] s = digits(f, cap, bw); int b = p[1] + 3 + cap;
+                number(Dial.HOUR, s, p[0], b, cap, 2, hh, -1);
+                if (e.tall) number(Dial.MINUTE, s, p[0], b + cap + 6 + gap, cap, 2, mm, -1); else number(Dial.MINUTE, s, p[0] + 2 * bw + gap, b, cap, 2, mm, -1);
+                return;
+            }
+            case "tarih": {
+                Bitmap[] wn = words(twice("Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"), f, cap, true),
+                        mn = words(twice("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"), f, cap, false);
+                int dw = digit(f), g = Math.max(4, cap * 2 / 5), a = wn[0].getWidth(), m = mn[0].getWidth();
+                int[] p = spot(e, a + 2 * g + 2 * dw + m, cap + 15);
+                if (still) return;
+                add(Dial.WEEKDAY, wn, p[0], p[1], 1, wd, p[0]);
+                number(Dial.DAY, digits(f, cap, dw), p[0] + a + g, p[1] + cap + 8, cap, 2, dd, -1);
+                add(Dial.MONTH_NAME, mn, p[0] + a + 2 * g + 2 * dw, p[1], 1, mo, p[0] + a + 2 * g + 2 * dw);
+                return;
+            }
+            case "derece": {
+                int n = tempCells(), dw = digit(f), uw = (int) Math.ceil(f.measureText("°")) + 2;
+                int[] p = spot(e, n * dw + uw, cap + 6);
+                if (still) return;
+                number(Dial.TEMP, digits(f, cap, dw), p[0], p[1] + 3 + cap, cap, n, temp, 1);
+                Bitmap u = degree(f, uw, cap + 6, cap + 3);
+                add(Dial.TEMP_UNIT, new Bitmap[]{u, u}, p[0] + n * dw, p[1], 1, 0, p[0] + n * dw);
+                return;
+            }
+            case "pil": {
+                float k = (cap + 3) / 18f; int iw = Math.round(38 * k), ih = Math.round(18 * k), dw = digit(f);
+                int[] p = spot(e, iw + 3 * dw, cap + 6);
+                if (still) return;
+                Bitmap[] bat = new Bitmap[5];
+                for (int i = 0; i < 5; i++) bat[i] = battery(i, col, k, iw, ih);
+                add(Dial.BATTERY, bat, p[0], p[1] + (cap + 6 - ih) / 2, 1, 4, p[0]);
+                number(Dial.BATTERY_NUM, digits(f, cap, dw), p[0] + iw, p[1] + 3 + cap, cap, 3, "83", 0);
+                return;
+            }
+            case "adim": {
+                int dw = digit(f), lc = Math.max(9, Math.round(cap * 0.62f));
+                Paint l = font(Own.FONTS[e.font], lc, col); l.setAlpha(200);
+                int[] p = spot(e, 5 * dw, cap + 6 + lc * 1.7f);
+                if (still) { center("adım", l, p[0] + 2.5f * dw, p[1] + cap + 6 + lc * 1.25f); return; }
+                number(Dial.STEPS, digits(f, cap, dw), p[0], p[1] + 3 + cap, cap, 5, "6248", 0);
+                return;
+            }
+            case "nabiz": {
+                int dw = digit(f); float r = cap * 1.05f;
+                int[] p = spot(e, r + 3 + 3 * dw, cap + 6);
+                if (still) {
+                    Path h = new Path(); float x = p[0], y = p[1] + 3 + (cap - r) / 2;
+                    h.moveTo(x + r / 2, y + r * 0.95f); h.cubicTo(x - r * 0.35f, y + r * 0.4f, x + r * 0.12f, y - r * 0.2f, x + r / 2, y + r * 0.25f);
+                    h.cubicTo(x + r * 0.88f, y - r * 0.2f, x + r * 1.35f, y + r * 0.4f, x + r / 2, y + r * 0.95f);
+                    c.drawPath(h, Icons.fill(Color.rgb(255, 77, 90))); return;
+                }
+                number(Dial.HEART, digits(f, cap, dw), Math.round(p[0] + r + 3), p[1] + 3 + cap, cap, 3, "72", 0);
+            }
+        }
+    }
+    private void hands(Own.El e) {
+        float k = e.size / 100f; int h = now.get(Calendar.HOUR_OF_DAY), m = now.get(Calendar.MINUTE);
+        hand(Dial.HOUR_HAND, Math.round(74 * k), 7, e.color, h % 12 * 30 + m / 2f, false);
+        hand(Dial.MINUTE_HAND, Math.round(110 * k), 5, e.color, m * 6, false);
+        hand(Dial.SECOND_HAND, Math.round(128 * k), 2.6f, e.color2, now.get(Calendar.SECOND) * 6, true);
+    }
+    private static Bitmap battery(int i, int col, float k, int w, int h) {
+        Bitmap b = bmp(w, h); Canvas q = new Canvas(b); q.scale(k, k);
+        q.drawRoundRect(1, 1, 33, 17, 5, 5, Icons.stroke(col, 1.6f)); q.drawRect(34, 6, 36, 12, Icons.fill(col));
+        q.drawRoundRect(4, 4, 4 + 26f * (i + 1) / 5, 14, 2.5f, 2.5f, Icons.fill(i == 0 ? Color.rgb(255, 77, 64) : Color.rgb(74, 222, 110)));
+        return b;
     }
 
     /** Gönderildiği andaki gökyüzü (iPhone sürümündeki resimler). 410×502 resmin ortası kullanılır */

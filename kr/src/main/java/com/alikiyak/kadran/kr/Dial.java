@@ -14,7 +14,7 @@ import java.util.zip.CRC32;
 final class Dial {
     static final int SIZE = 360, MAX = 1_048_576;
     static final int HOUR_HAND = 1, MINUTE_HAND = 2, SECOND_HAND = 3, HOUR = 4, MINUTE = 5, BATTERY = 8, PREVIEW = 10, MONTH_NAME = 12, DAY = 13,
-            WEEKDAY = 15, BACKGROUND = 17, WEATHER = 20, TEMP = 21, TEMP_UNIT = 22, STEPS = 25, BATTERY_NUM = 33;
+            WEEKDAY = 15, BACKGROUND = 17, HEART = 19, WEATHER = 20, TEMP = 21, TEMP_UNIT = 22, STEPS = 25, BATTERY_NUM = 33;
     /** Rakam öğelerinin 14 resmi, saatin beklediği sırayla */
     static final String GLYPHS = "-./0123456789:";
     private static final byte[] HEAD_TAIL = {0, 1, (byte) 0xff, 2, 7, (byte) 0xff, (byte) 0xff, (byte) 0xff};

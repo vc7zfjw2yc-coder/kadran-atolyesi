@@ -41,7 +41,7 @@ public class Home extends Activity {
         col.addView(text("Hangi saate kadran göndereceksin?", 16, MUTE, false));
         ks = new ImageView(this); kr = new ImageView(this);
         col.addView(card(ks, false, "KS Pro", "Dikdörtgen saat: 12 şablon, renk, fotoğraf, rehber, bildirim", com.alikiyak.kadran.MainActivity.class));
-        col.addView(card(kr, true, "Kr", "Yuvarlak saat: Turuncu saniye ve Hava, kendiliğinden yenileme", MainActivity.class));
+        col.addView(card(kr, true, "Kr", "Yuvarlak saat: Turuncu saniye, Hava ve kendi tasarımın", MainActivity.class));
         note = text("", 15, 0xFFFFC04D, false); note.setPadding(0, px(14), 0, 0); col.addView(note);
         TextView by = text("Design: Ali Kıyak", 13, MUTE, false); by.setGravity(Gravity.CENTER); by.setPadding(0, px(26), 0, 0); col.addView(by);
         setContentView(sv);
@@ -50,7 +50,7 @@ public class Home extends Activity {
     @Override protected void onResume() {
         super.onResume();
         new Thread(() -> {
-            Bitmap r = Faces.make(getAssets(), Wx.prefs(this).getInt("face", Faces.ORANGE), Wx.load(this), Calendar.getInstance()).preview;
+            Bitmap r = Faces.make(this, Wx.prefs(this).getInt("face", Faces.ORANGE), Wx.load(this), Calendar.getInstance()).preview;
             runOnUiThread(() -> kr.setImageBitmap(r));
         }).start();
         FaceRenderer.init(getAssets());

@@ -48,27 +48,28 @@ public class WxJob extends JobService {
         Wx.State s = Wx.fetch(this);
         long now = System.currentTimeMillis();
         int face = p.getInt("dialFace", Faces.ORANGE);
-        boolean dial = p.getBoolean("autoDial", true) && due(p, s.place, Faces.look(face, s, Calendar.getInstance()), now);
+        Own own = face == Faces.OWN ? Own.load(this, true) : null;
+        boolean dial = p.getBoolean("autoDial", true) && due(p, Faces.place(face, own, s), Faces.look(face, own, s, Calendar.getInstance()), now);
         // aynı hava bir saatten yeni gönderildiyse saat boşuna uyandırılmaz
         boolean wx = p.getBoolean("auto", true) && p.contains("sentAt") && !(s.key().equals(p.getString("sentKey", "")) && now - p.getLong("sentAt", 0) < 3600_000L);
         if (!dial && !wx || !Link.busy.compareAndSet(false, true)) return;
         String what = dial ? "kadran (" + s.place + ")" : "hava (" + s.text() + ")";
         try {
             Calendar c = Calendar.getInstance();
-            byte[] file = dial ? Faces.make(getAssets(), face, s, c).file : null;
+            byte[] file = dial ? Faces.make(this, face, own, s, c).file : null;
             new Link(this, new Link.Listener() {
                 public void log(String t) {}
                 public void status(String t) {}
                 public void progress(int v) {}
             }).run(ad.getRemoteDevice(dev), file, s);
-            if (dial) sent(p, face, s, c);
+            if (dial) sent(p, face, own, s, c);
             note(p, what + " gönderildi");
         } catch (Exception e) { note(p, what + " gönderilemedi: " + e.getMessage()); } finally { Link.busy.set(false); }
     }
 
     /** Saatteki kadranın neyle çizildiğini saklar */
-    static void sent(SharedPreferences p, int face, Wx.State s, Calendar c) {
-        p.edit().putInt("dialFace", face).putString("dialPlace", s.place).putString("dialLook", Faces.look(face, s, c))
+    static void sent(SharedPreferences p, int face, Own own, Wx.State s, Calendar c) {
+        p.edit().putInt("dialFace", face).putString("dialPlace", Faces.place(face, own, s)).putString("dialLook", Faces.look(face, own, s, c))
                 .putLong("dialAt", System.currentTimeMillis()).remove("newPlace").remove("newAt").apply();
     }
 

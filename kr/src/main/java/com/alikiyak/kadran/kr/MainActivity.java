@@ -16,6 +16,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -58,8 +59,8 @@ public class MainActivity extends Activity {
     private final Map<String, String> found = new LinkedHashMap<>();   // adres → ad
     private final StringBuilder log = new StringBuilder();
     private LinearLayout devBox;
-    private final ImageView[] pics = new ImageView[3];
-    private final FrameLayout[] rings = new FrameLayout[3];
+    private final ImageView[] pics = new ImageView[4];
+    private final FrameLayout[] rings = new FrameLayout[4];
     private TextView bgHint, bgText, iconText, status, wxText, sentText, logText;
     private ProgressBar bar;
     private Button send, sendWx, refresh, icons;
@@ -94,7 +95,7 @@ public class MainActivity extends Activity {
                 && (Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED);
     }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 2) { showWx(); return; } scan(); loadWx(); }
-    @Override protected void onResume() { super.onResume(); scan(); showWx(); }
+    @Override protected void onResume() { super.onResume(); scan(); showWx(); int f = prefs.getInt("face", face); if (f != face) choose(f); draw(); }
     @Override protected void onPause() { super.onPause(); stopScan(); }
 
     // ---- saat arama
@@ -188,9 +189,9 @@ public class MainActivity extends Activity {
     private void draw() {
         new Thread(() -> {
             Wx.State s = Wx.load(this);
-            for (int f = 1; f <= 2; f++) {
-                Faces.Made m = Faces.make(getAssets(), f, s, Calendar.getInstance());
-                int k = f; ui.post(() -> pics[k].setImageBitmap(m.preview));
+            for (int f = 1; f <= 3; f++) {
+                Bitmap m = f == Faces.OWN ? Faces.sketch(this, Own.load(this, false), s, Calendar.getInstance(), new java.util.HashMap<>()) : Faces.make(this, f, s, Calendar.getInstance()).preview;
+                int k = f; ui.post(() -> pics[k].setImageBitmap(m));
             }
         }).start();
     }
@@ -218,7 +219,8 @@ public class MainActivity extends Activity {
                 if (!s.fresh()) try { s = Wx.fetch(this); } catch (Exception e) { if (!dial) throw e; }
                 if (test && s.days.isEmpty()) throw new Exception("Önce havayı yenile.");
                 Calendar c = Calendar.getInstance();
-                byte[] file = dial ? Faces.make(getAssets(), f, s, c).file : null;
+                Own own = f == Faces.OWN ? Own.load(this, false) : null;
+                byte[] file = dial ? Faces.make(this, f, own, s, c).file : null;
                 if (dial) say(Faces.NAMES[f] + ": " + file.length / 1024 + " KB");
                 Link l = new Link(this, new Link.Listener() {
                     public void log(String t) { say(t); }
@@ -226,7 +228,7 @@ public class MainActivity extends Activity {
                     public void progress(int v) { ui.post(() -> bar.setProgress(v)); }
                 });
                 msg = test ? l.icons(ad.getRemoteDevice(dev), s) : l.run(ad.getRemoteDevice(dev), file, s.fresh() ? s : null);
-                if (dial) WxJob.sent(prefs, f, s, c);
+                if (dial) { if (own != null) Own.markSent(this, own); WxJob.sent(prefs, f, own, s, c); }
             } catch (Exception e) {
                 bad = true;
                 msg = e instanceof SecurityException ? "Bluetooth izni verilmemiş." : e.getMessage() == null ? "Beklenmeyen hata: " + e : e.getMessage();
@@ -253,7 +255,7 @@ public class MainActivity extends Activity {
     private void choose(int f) {
         if (Link.busy.get()) return;
         face = f; prefs.edit().putInt("face", f).apply();
-        for (int i = 1; i <= 2; i++) rings[i].setBackground(oval(i == face ? ACC : LINE, i == face ? 4 : 1));
+        for (int i = 1; i <= 3; i++) rings[i].setBackground(oval(i == face ? ACC : LINE, i == face ? 4 : 1));
     }
 
     // ---- görünüm
@@ -270,7 +272,8 @@ public class MainActivity extends Activity {
 
         head(col, "Kadran");
         LinearLayout row = new LinearLayout(this); col.addView(row, wide(4));
-        for (int f = 1; f <= 2; f++) {
+        for (int f = 1; f <= 3; f++) {
+            if (f == 3) { row = new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); col.addView(row, wide(16)); }
             LinearLayout card = box(); card.setGravity(Gravity.CENTER_HORIZONTAL);
             int d = (getResources().getDisplayMetrics().widthPixels - px(50)) / 2;
             rings[f] = new FrameLayout(this); rings[f].setPadding(px(7), px(7), px(7), px(7));
@@ -286,6 +289,8 @@ public class MainActivity extends Activity {
             if (f == 2) lp.leftMargin = px(14);
             row.addView(card, lp);
         }
+        Button edit = button("Tasarla", false); edit.setOnClickListener(v -> { if (!Link.busy.get()) startActivity(new Intent(this, Editor.class)); });
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(0, px(56), 1); el.leftMargin = px(14); row.addView(edit, el);
         send = button("Kr'ye gönder", true); send.setOnClickListener(v -> send(true)); col.addView(send, wide(18));
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setProgressTintList(ColorStateList.valueOf(ACC)); bar.setVisibility(View.GONE); col.addView(bar, wide(8));
