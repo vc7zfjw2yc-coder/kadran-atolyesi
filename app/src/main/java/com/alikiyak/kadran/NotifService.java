@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Telefon bildirimlerini saate iletir (KIE OS yerine). Design: Ali Kıyak */
+/** Telefon bildirimlerini saate iletir (KIE OS yerine). Yönetici: Ali Kıyak */
 public class NotifService extends NotificationListenerService {
 
     private static final ExecutorService Q = Executors.newSingleThreadExecutor();

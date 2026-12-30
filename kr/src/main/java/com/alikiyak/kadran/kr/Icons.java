@@ -7,7 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 
-/** Kendi çizdiğimiz hava simgeleri (iPhone sürümündekilerle aynı). Design: Ali Kıyak */
+/** Kendi çizdiğimiz hava simgeleri (iPhone sürümündekilerle aynı). Yönetici: Ali Kıyak */
 final class Icons {
 
     static final int SUN = Color.rgb(255, 196, 60), MOON = Color.rgb(250, 226, 120), CLOUD = Color.rgb(236, 240, 248),

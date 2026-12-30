@@ -9,7 +9,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** Saatte bir: saati ayarlar ve hava durumunu gönderir. Design: Ali Kıyak */
+/** Saatte bir: saati ayarlar ve hava durumunu gönderir. Yönetici: Ali Kıyak */
 public class SyncJob extends JobService {
 
     static final int ID = 61;

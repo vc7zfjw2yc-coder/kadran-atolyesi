@@ -18,7 +18,7 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.Random;
 
-/** Kadran görsellerini ve yerleşimini üretir. Design: Ali Kıyak */
+/** Kadran görsellerini ve yerleşimini üretir. Yönetici: Ali Kıyak */
 public class FaceRenderer {
 
     public static final int W = FaceBuilder.W, H = FaceBuilder.H;

@@ -9,7 +9,7 @@ import java.util.zip.CRC32;
 /**
  * Kieslect Kr (yuvarlak, 360×360) kadran dosyası; iPhone sürümündeki KrDial.swift ile aynı biçim.
  * 24 baytlık başlık, her öğe için 24 baytlık kayıt, 2 boş bayt, RGB565 (büyük uçlu) resimler. 0x0000 saydamdır.
- * İbreler ham, öbür resimler satır satır sıkıştırılmış durur. Design: Ali Kıyak
+ * İbreler ham, öbür resimler satır satır sıkıştırılmış durur. Yönetici: Ali Kıyak
  */
 final class Dial {
     static final int SIZE = 360, MAX = 1_048_576;

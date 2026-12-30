@@ -14,7 +14,7 @@ import java.util.List;
  *  format 24 = RGB565 (2 bayt, büyük-endian), format 25 = RGB565 + alfa (3 bayt)
  *  RLE: n>0 -> n kez tek piksel (n==255 ise sonraki bayt(lar) eklenir), n==0 -> sonraki bayt kadar ham piksel
  *
- * Design: Ali Kıyak
+ * Yönetici: Ali Kıyak
  */
 public class FaceBuilder {
 

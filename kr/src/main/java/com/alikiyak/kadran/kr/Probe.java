@@ -25,7 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Başka bir saati tanır; saate kadran ya da ayar göndermez. Design: Ali Kıyak */
+/** Başka bir saati tanır; saate kadran ya da ayar göndermez. Yönetici: Ali Kıyak */
 @SuppressWarnings("MissingPermission")
 public class Probe extends Activity {
     private static final int BG = 0xFF07070A, PANEL = 0xFF17171D, LINE = 0xFF33333D, INK = 0xFFF2F2F5, MUTE = 0xFFA6A6B2;

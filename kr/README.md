@@ -9,4 +9,4 @@ Saatin komutları ve kadran dosyası: kadran-atolyesi-ios deposunda `docs/KR.md`
 - `Wx.java` hava ve hava paketleri, `Link.java` Bluetooth, `WxJob.java` arka planda hava ve kadran yenileme, `MainActivity.java` ekran
 - `kr.yml` her değişiklikte dener ve derler; APK ile kadran resimleri `kr-apk` dalındadır
 
-Design: Ali Kıyak
+Yönetici: Ali Kıyak

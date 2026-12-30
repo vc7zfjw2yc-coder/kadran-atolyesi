@@ -17,7 +17,7 @@ import java.util.Locale;
 
 /**
  * Yarım saatte bir havaya bakar, gerekirse Kr'ye gönderir. Yer ya da gökyüzü değiştiyse kadranı da yeniler.
- * İkisi de elle bir kez başarılı olmadan başlamaz. Design: Ali Kıyak
+ * İkisi de elle bir kez başarılı olmadan başlamaz. Yönetici: Ali Kıyak
  */
 public class WxJob extends JobService {
     private static final int ID = 71;

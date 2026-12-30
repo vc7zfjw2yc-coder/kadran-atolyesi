@@ -20,7 +20,7 @@ import java.util.Locale;
 /**
  * Telefonun konumuna göre hava durumunu Open-Meteo'dan (ücretsiz, anahtarsız) alır ve
  * saatin hava komutu (0x78) için veri paketini hazırlar. Paket biçimi KIE OS Bluetooth kaydından çıkarıldı.
- * Design: Ali Kıyak
+ * Yönetici: Ali Kıyak
  */
 class WeatherFetcher {
 

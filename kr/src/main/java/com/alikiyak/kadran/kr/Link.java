@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Kr'ye kadran ve hava gönderir. Sıra, GloryFit'in Kr'ye gönderdiği komutların aynısıdır (25.12.2026 günlüğü).
  * Yalnız 55FF (33F1 yaz, 33F2 bildirim) ve 56FF (34F1 yaz, 34F2 bildirim) kullanılır; yazılım güncelleme kanallarına
- * (D0FF, 6287) hiç yazılmaz. Design: Ali Kıyak
+ * (D0FF, 6287) hiç yazılmaz. Yönetici: Ali Kıyak
  */
 @SuppressWarnings({"MissingPermission", "deprecation"})
 final class Link extends BluetoothGattCallback {

@@ -12,7 +12,7 @@ import android.graphics.Shader;
 
 import java.util.Calendar;
 
-/** Analog kadranlar: saat ibreleri saatin kendisi tarafından döndürülür. Design: Ali Kıyak */
+/** Analog kadranlar: saat ibreleri saatin kendisi tarafından döndürülür. Yönetici: Ali Kıyak */
 class Analog {
 
     static final int W = FaceRenderer.W, H = FaceRenderer.H, CX = W / 2, CY = H / 2;

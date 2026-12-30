@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * KS Pro'ya kadran dosyası gönderir. KIE OS uygulamasının Bluetooth kaydından çıkarılan akış:
  *  komut kanalı 6006/8001 (yaz) + 8002 (bildirim), dosya kanalı 1530/1531 (kontrol) + 1532 (veri).
- * Design: Ali Kıyak
+ * Yönetici: Ali Kıyak
  */
 public class Uploader {
 

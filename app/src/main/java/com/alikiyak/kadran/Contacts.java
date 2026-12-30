@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-/** Saatin rehberi (KIE OS'un "Sık kullanılan kişiler" paketi, komut 0x06). Design: Ali Kıyak */
+/** Saatin rehberi (KIE OS'un "Sık kullanılan kişiler" paketi, komut 0x06). Yönetici: Ali Kıyak */
 final class Contacts {
     static final int MAX = 50;
 

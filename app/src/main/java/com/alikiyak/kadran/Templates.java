@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 
-/** Hazır kadran şablonları: Modüler, Dev rakam, Halka, Minimal. Design: Ali Kıyak */
+/** Hazır kadran şablonları: Modüler, Dev rakam, Halka, Minimal. Yönetici: Ali Kıyak */
 class Templates {
 
     static final int W = FaceRenderer.W, H = FaceRenderer.H;

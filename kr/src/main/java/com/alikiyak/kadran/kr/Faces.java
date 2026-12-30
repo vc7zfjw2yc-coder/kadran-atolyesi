@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Locale;
 import java.util.Random;
 
-/** Kr'nin iki yuvarlak kadranı; yerleşim iPhone sürümündeki KrFace ile aynıdır. Design: Ali Kıyak */
+/** Kr'nin iki yuvarlak kadranı; yerleşim iPhone sürümündeki KrFace ile aynıdır. Yönetici: Ali Kıyak */
 final class Faces {
     static final int ORANGE = 1, SKY = 2, OWN = 3;
     static final String[] NAMES = {"", "Turuncu saniye", "Hava", "Kendi kadranım"};

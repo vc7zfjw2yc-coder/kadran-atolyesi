@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Hava: Open-Meteo'dan alınır, saate 33F1'e CB 01 (bugün), CB 02 (2–5. gün), CB 03 (6–7. gün) olarak gider.
- * Design: Ali Kıyak
+ * Yönetici: Ali Kıyak
  */
 final class Wx {
     /** Son bilinen hava. days: {kod, en yüksek, en düşük} */

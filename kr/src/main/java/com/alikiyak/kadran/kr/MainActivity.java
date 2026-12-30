@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Kadran Atölyesi Kr: yuvarlak Kieslect Kr için kadran seçme ve gönderme. Design: Ali Kıyak */
+/** Kadran Atölyesi Kr: yuvarlak Kieslect Kr için kadran seçme ve gönderme. Yönetici: Ali Kıyak */
 @SuppressWarnings("MissingPermission")
 public class MainActivity extends Activity {
     private static final int BG = 0xFF07070A, PANEL = 0xFF17171D, LINE = 0xFF33333D, INK = 0xFFF2F2F5, MUTE = 0xFFA6A6B2, ACC = 0xFF7A5CFF, BAD = 0xFFFF6B60;
@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
             ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kr kaydı", status.getText() + "\n" + log + bgText.getText()));
             Toast.makeText(this, "Kayıt kopyalandı", Toast.LENGTH_SHORT).show();
         });
-        TextView by = text("Design: Ali Kıyak", 13, MUTE, false); by.setGravity(Gravity.CENTER); col.addView(by, wide(22));
+        TextView by = text("Yönetici: Ali Kıyak", 13, MUTE, false); by.setGravity(Gravity.CENTER); col.addView(by, wide(22));
         choose(face);
         return sv;
     }

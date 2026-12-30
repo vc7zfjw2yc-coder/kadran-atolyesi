@@ -35,7 +35,7 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.Set;
 
-/** Kadran Atölyesi — Kieslect KS Pro için kendi saat kadranını tasarla ve gönder. Design: Ali Kıyak */
+/** Kadran Atölyesi — Kieslect KS Pro için kendi saat kadranını tasarla ve gönder. Yönetici: Ali Kıyak */
 public class MainActivity extends Activity {
 
     static final int FACE_ID = 61001;
@@ -260,7 +260,7 @@ public class MainActivity extends Activity {
         tl.topMargin = px(6);
         col.addView(test, tl);
 
-        TextView sig = text("Design: Ali Kıyak", 13, 0xFF6C6C78, false);
+        TextView sig = text("Yönetici: Ali Kıyak", 13, 0xFF6C6C78, false);
         sig.setGravity(Gravity.CENTER);
         sig.setPadding(0, px(16), 0, 0);
         col.addView(sig);

@@ -7,7 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 
-/** Hava durumu kadranı ve kendi çizdiğimiz 24 hava simgesi. Design: Ali Kıyak */
+/** Hava durumu kadranı ve kendi çizdiğimiz 24 hava simgesi. Yönetici: Ali Kıyak */
 class Weather {
 
     static final int W = FaceRenderer.W, H = FaceRenderer.H;

@@ -23,7 +23,7 @@ import com.alikiyak.kadran.FaceRenderer;
 
 import java.util.Calendar;
 
-/** Açılış: KS Pro ya da Kr. İkisinin kodu, ayarları ve bağlantısı ayrıdır. Design: Ali Kıyak */
+/** Açılış: KS Pro ya da Kr. İkisinin kodu, ayarları ve bağlantısı ayrıdır. Yönetici: Ali Kıyak */
 public class Home extends Activity {
     private static final int BG = 0xFF07070A, PANEL = 0xFF17171D, LINE = 0xFF33333D, INK = 0xFFF2F2F5, MUTE = 0xFFA6A6B2;
     private float dp;
@@ -46,7 +46,7 @@ public class Home extends Activity {
         GradientDrawable og = new GradientDrawable(); og.setColor(0xFF22222B); og.setCornerRadius(px(18)); other.setBackground(og);
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2); ol.topMargin = px(18); other.setOnClickListener(v -> open(Probe.class)); col.addView(other, ol);
         note = text("", 15, 0xFFFFC04D, false); note.setPadding(0, px(14), 0, 0); col.addView(note);
-        TextView by = text("Design: Ali Kıyak", 13, MUTE, false); by.setGravity(Gravity.CENTER); by.setPadding(0, px(26), 0, 0); col.addView(by);
+        TextView by = text("Yönetici: Ali Kıyak", 13, MUTE, false); by.setGravity(Gravity.CENTER); by.setPadding(0, px(26), 0, 0); col.addView(by);
         setContentView(sv);
     }
 

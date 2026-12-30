@@ -16,7 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Kullanıcının kendi tasarladığı Kr kadranı. Design: Ali Kıyak */
+/** Kullanıcının kendi tasarladığı Kr kadranı. Yönetici: Ali Kıyak */
 final class Own {
     static final String[] KINDS = {"saat", "tarih", "derece", "hava", "pil", "adim", "nabiz", "yer", "yazi", "ibre", "cizgi"};
     static final String[] NAMES = {"Saat", "Tarih", "Derece", "Hava simgesi", "Pil", "Adım", "Nabız", "Yer adı", "Kendi yazım", "İbreler", "Saat çizgileri"};

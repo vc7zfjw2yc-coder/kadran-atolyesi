@@ -43,7 +43,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Kendi kadranını tasarla: öğeye dokun, sürükle; boyut, renk, yazı tipi, arka plan. Design: Ali Kıyak */
+/** Kendi kadranını tasarla: öğeye dokun, sürükle; boyut, renk, yazı tipi, arka plan. Yönetici: Ali Kıyak */
 public class Editor extends Activity {
     private static final int BG = 0xFF07070A, LINE = 0xFF33333D, INK = 0xFFF2F2F5, MUTE = 0xFFA6A6B2, ACC = 0xFF7A5CFF, PICK = 9;
 

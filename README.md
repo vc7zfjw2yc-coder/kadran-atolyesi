@@ -8,4 +8,4 @@ Kieslect KS Pro saati için kendi kadranını (saat yazısı dahil) tasarlayıp 
 
 Kullanım: KIE OS'u durmaya zorla, uygulamada saati seç, tasarla, "Saate gönder".
 
-Design: Ali Kıyak
+Yönetici: Ali Kıyak
